@@ -36,6 +36,7 @@ const ui = {
 let client = null;
 let lastHaptic = null;
 let toastTimer = null;
+let lastScreenKey = '';
 
 const widgets = createWidgets({
   send: (a) => client.send(a),
@@ -79,6 +80,9 @@ function connect() {
   client.on('rejected', (r) => { ui.screen = 'error'; ui.error = { code: `REJECT_${r.reason}`, message: r.message }; draw(); });
   client.on('view', (v) => {
     if (v?.haptic && v.haptic.id !== lastHaptic) { lastHaptic = v.haptic.id; vibrate(v.haptic.pattern); }
+    // a toast belongs to the screen it was raised on
+    const screenKey = `${v?.type}|${v?.id || v?.title || ''}`;
+    if (screenKey !== lastScreenKey) { lastScreenKey = screenKey; if (ui.toast) { ui.toast = null; clearTimeout(toastTimer); } }
     draw();
   });
   client.on('lobby', () => draw());

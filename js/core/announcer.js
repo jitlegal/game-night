@@ -139,15 +139,32 @@ class Announcer {
     }));
   }
 
+  /** Built-in voices, most natural-sounding first. */
+  browserVoices() {
+    if (typeof speechSynthesis === 'undefined') return [];
+    const score = (v) => {
+      let n = 0;
+      if (/^en/i.test(v.lang)) n += 100;
+      if (/en[-_](US|GB|AU|CA|IE)/i.test(v.lang)) n += 10;
+      if (/natural|neural|online|premium|enhanced|wavenet|studio/i.test(v.name)) n += 60;
+      if (/google (us|uk) english/i.test(v.name)) n += 40;
+      if (/samantha|daniel|karen|moira|serena|ava|allison|evan|zoe|aria|jenny|guy/i.test(v.name)) n += 30;
+      if (/compact|espeak|robot|novelty|whisper|zarvox|trinoids|albert|bad news|bells|boing|bubbles|cellos|jester|organ|superstar/i.test(v.name)) n -= 80;
+      if (!v.localService) n += 5; // cloud voices tend to sound better
+      return n;
+    };
+    return speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => score(b) - score(a));
+  }
+
   _speakBrowser(text) {
     return new Promise((resolve) => {
       if (typeof speechSynthesis === 'undefined') { resolve(); return; }
       const u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.05;
-      u.pitch = 1.05;
-      const voices = speechSynthesis.getVoices();
-      const v = voices.find((x) => /en[-_](US|GB)/i.test(x.lang) && /natural|neural|google|samantha|daniel/i.test(x.name)) || voices.find((x) => /^en/i.test(x.lang));
-      if (v) u.voice = v;
+      u.rate = 1;
+      u.pitch = 1;
+      const voices = this.browserVoices();
+      u.voice = voices.find((v) => v.name === this.settings.browserVoice) || voices[0] || null;
+      if (u.voice) u.lang = u.voice.lang;
       const done = () => resolve();
       u.onend = done;
       u.onerror = done;
@@ -171,3 +188,4 @@ class Announcer {
 }
 
 export const announcer = new Announcer();
+if (typeof speechSynthesis !== 'undefined') { speechSynthesis.getVoices(); speechSynthesis.addEventListener?.('voiceschanged', () => speechSynthesis.getVoices()); }

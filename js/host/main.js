@@ -225,6 +225,12 @@ function announcerSection() {
       input('Voice ID (optional)', 'voiceId', 'text', DEFAULT_VOICE, 'Copy any voice ID from your ElevenLabs Voices page. Blank uses "George".'),
       h('p.hint', 'The key is saved only in this browser and is sent only to ElevenLabs, never to phones. Lines are cached, so repeats cost no credits. If ElevenLabs fails, the built-in voice takes over.'))
       : null,
+    f.mode === 'browser' ? h('div.settings-fields',
+      h('label.field', h('span', 'Voice'),
+        h('select', { onchange: (e) => { f.browserVoice = e.target.value; } },
+          announcer.browserVoices().map((v, i) => h('option', { key: v.name, value: v.name, selected: (f.browserVoice || announcer.browserVoices()[0]?.name) === v.name }, `${v.name}${i === 0 ? ' (best match)' : ''}`)))),
+      h('p.hint', "Built-in voices come from this device and browser, and many sound robotic. Voices named Natural or Online (Edge), Google (Chrome), or Premium/Enhanced (Mac, Settings → Accessibility → Spoken Content) sound best. For a real game-show voice, use ElevenLabs."))
+      : null,
     f.mode === 'elevenlabs' && announcer.charsUsed ? h('p.hint', `ElevenLabs characters used this session: ${announcer.charsUsed}`) : null,
     ui.annStatus ? h('p.status-line', ui.annStatus)
       : f.mode === 'elevenlabs' && announcer.lastError ? h('p.status-line', `⚠ Last ElevenLabs error, so the built-in voice filled in: ${friendlyElevenError(announcer.lastError)}`) : null,
@@ -239,7 +245,7 @@ function announcerSection() {
       } }, '▶ Test voice')));
 }
 
-function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE }; }
+function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE, browserVoice: f.browserVoice || '' }; }
 
 function friendlyElevenError(msg = '') {
   if (/ 401/.test(msg)) return `ElevenLabs rejected the key (${msg}). Check it, and that it has Text to Speech access.`;

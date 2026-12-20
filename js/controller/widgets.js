@@ -5,12 +5,12 @@
 import { h } from '../core/vdom.js';
 import { pick } from '../core/util.js';
 import { PALETTE, WIDTH_ORDER, encodeDrawing, encodeStroke, simplify } from '../core/strokes.js';
-
-/** The eraser paints with the canvas background color (palette index 1, white). */
-const ERASER = 1;
 import { vibrate } from '../core/device.js';
 import { timer } from '../ui/components.js';
 import { DrawPad } from './draw-pad.js';
+
+/** The eraser paints with the canvas background color (palette index 1, white). */
+const ERASER = 1;
 
 const MAX_DRAWING_CHARS = 60000;
 
@@ -60,13 +60,18 @@ export function createWidgets(ctx) {
   /* ---------------------------------------------------------- choices */
   function choices(v) {
     const s = st(v.id);
+    const choose = (o) => { if (s.pending || o.disabled) return; s.chosen = o.id; vibrate(15); act(v.id, { type: 'choose', id: v.id, choice: o.id }, { onFail: () => { s.chosen = null; } }); };
+    keyHandler = (e) => {
+      const i = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : /^[a-iA-I]$/.test(e.key) ? e.key.toUpperCase().charCodeAt(0) - 65 : -1;
+      if (i >= 0 && v.options[i]) { e.preventDefault(); choose(v.options[i]); }
+    };
     return h('div.w-choices', { key: `choices-${v.id}` },
       v.title ? h('div.w-kicker', v.title) : null,
       v.prompt ? h('p.w-prompt.small', v.prompt) : null,
       h('div.w-options', v.options.map((o, i) =>
         h(`button.w-option${s.chosen === o.id ? '.chosen' : ''}`, {
           key: o.id, disabled: !!o.disabled || !!s.pending,
-          onclick: () => { s.chosen = o.id; vibrate(15); act(v.id, { type: 'choose', id: v.id, choice: o.id }, { onFail: () => { s.chosen = null; } }); },
+          onclick: () => choose(o),
         },
         h('span.w-option-letter', String.fromCharCode(65 + i)),
         h('span.w-option-body', h('span.w-option-label', o.label), o.sub ? h('span.w-option-sub', o.sub) : null, o.note ? h('span.w-option-note', o.note) : null)))),
@@ -149,13 +154,14 @@ export function createWidgets(ctx) {
       const clock = v.mode === 'clock';
       const label = { steady: 'WAIT…', go: clock ? 'STOP!' : 'TAP!', done: v.result || 'Got it!', 'false-start': 'Too soon! 💥' }[v.state] || '';
       const onDown = (e) => {
-        e.preventDefault();
+        e?.preventDefault();
         if (s.tapped || (v.state !== 'steady' && v.state !== 'go')) return;
         s.tapped = true;
         vibrate(v.state === 'go' ? 20 : [100, 50, 100]);
         ctx.sendQuiet({ type: 'tap', id: v.id, t: ctx.hostNow() });
         ctx.rerender();
       };
+      keyHandler = (e) => { if (e.code === 'Space' || e.key === 'Enter') onDown(e); };
       const state = s.tapped && v.state === 'go' ? 'done' : v.state;
       return h('div.w-tap', { key: `tap-${v.id}` },
         h('div.w-kicker', v.title),
@@ -176,12 +182,13 @@ export function createWidgets(ctx) {
       ctx.sendQuiet({ type: 'mash', id: v.id, n: s.count || 0 });
     }
     const onDown = (e) => {
-      e.preventDefault();
+      e?.preventDefault();
       if (v.state !== 'mash') return;
       s.count = (s.count || 0) + 1;
       vibrate(8);
       ctx.rerender();
     };
+    keyHandler = (e) => { if ((e.code === 'Space' || e.key === 'Enter') && !e.repeat) onDown(e); };
     return h('div.w-tap', { key: `mash-${v.id}` },
       h('div.w-kicker', v.title),
       h(`button.tap-pad.mash.state-${v.state}`, { onpointerdown: onDown },
@@ -205,8 +212,17 @@ export function createWidgets(ctx) {
 
   const RENDERERS = { wait, text, choices, draw, tap, results };
 
+  // Keyboard play (laptops, tablets with keyboards): Space/Enter taps, 1-4 or A-D pick an answer.
+  let keyHandler = null;
+  window.addEventListener('keydown', (e) => {
+    if (!keyHandler || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    keyHandler(e);
+  });
+
   return {
     render(v) {
+      keyHandler = null;
       const fn = RENDERERS[v?.type] || wait;
       return fn(v || { title: 'Look at the big screen' });
     },

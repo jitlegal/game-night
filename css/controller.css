@@ -28,7 +28,7 @@
 .c-body { flex: 1; display: flex; flex-direction: column; padding: 1em 1em max(1em, env(safe-area-inset-bottom)); }
 .c-overlay { position: absolute; inset: 0; background: rgba(10, 6, 30, 0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8em; text-align: center; padding: 2em; z-index: 5; }
 .c-overlay p { color: var(--ink-dim); }
-.toast { position: fixed; left: 50%; bottom: max(1.2em, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #fff8ef; color: #1a1336; font-weight: 800; padding: 0.8em 1.2em; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.4); z-index: 20; animation: slide-up 0.25s ease; max-width: 90vw; text-align: center; }
+.toast { pointer-events: none; position: fixed; left: 50%; top: max(4.2em, calc(env(safe-area-inset-top) + 3.6em)); transform: translateX(-50%); background: #fff8ef; color: #1a1336; font-weight: 800; padding: 0.8em 1.2em; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.4); z-index: 20; animation: slide-up 0.25s ease; max-width: 90vw; text-align: center; }
 
 /* Widgets */
 .w-wait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7em; text-align: center; animation: slide-up 0.3s ease; }

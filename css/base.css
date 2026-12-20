@@ -70,11 +70,11 @@ button { font: inherit; color: inherit; }
 .spinner { width: 42px; height: 42px; border-radius: 50%; border: 5px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 .field { display: flex; flex-direction: column; gap: 0.35em; font-weight: 700; text-align: left; }
 .field > span { font-size: 0.85em; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.06em; }
-input {
+input, select {
   font: inherit; color: var(--ink); background: rgba(0,0,0,0.25); border: 2px solid var(--line);
   border-radius: 12px; padding: 0.7em 0.9em; font-size: 1.1em; outline: none; width: 100%;
 }
-input:focus { border-color: var(--accent); }
+input:focus, select:focus { border-color: var(--accent); }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { transform: scale(1.08); } }
