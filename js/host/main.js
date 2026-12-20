@@ -123,7 +123,8 @@ function lobbyStage() {
   const players = server.list();
   const connected = server.connected();
   const vip = engine.vipId();
-  const slots = Math.max(0, Math.min(cfg.MAX_PLAYERS, 8) - players.length);
+  // pad the grid with empty seats to the end of the current row of 5 (at least one row)
+  const slots = Math.max(0, Math.min(cfg.MAX_PLAYERS, Math.max(5, Math.ceil((players.length + 1) / 5) * 5)) - players.length);
   return h('div.lobby', { key: 'lobby' },
     h('section.join-card',
       h('h2', 'Scan to join'),

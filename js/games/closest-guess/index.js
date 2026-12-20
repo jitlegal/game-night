@@ -8,6 +8,7 @@ import { shuffle } from '../../core/util.js';
 import { GameModule } from '../../engine/game-module.js';
 import { avatar, leaderboard, phaseTitle, progressRow, timer } from '../../ui/components.js';
 import { QUESTIONS } from './questions.js';
+import { freshPick } from '../shared/pool.js';
 
 const ROUNDS = 5;
 const T = { intro: 3000, guess: 30000, reveal: 7000, scores: 4500 };
@@ -31,7 +32,7 @@ export default class ClosestGuess extends GameModule {
 
   constructor(ctx) {
     super(ctx);
-    this.qs = shuffle(QUESTIONS).slice(0, ROUNDS);
+    this.qs = freshPick('closest', QUESTIONS, ROUNDS).picked;
     this.round = 0;
   }
 

@@ -157,3 +157,34 @@ test('answer-time setting stretches input phases but not reveals', async () => {
     assert.equal(phaseLen(2, (m) => m.nextRound()), 3.5);
   } finally { server.destroy(); engine._disposeModule(); }
 });
+
+test('backronym phrases must follow the letters, allowing little joining words', async () => {
+  const { checkPhrase, drawLetters } = await import('../js/games/backronyms/index.js');
+  assert.ok(checkPhrase('Bacon Flavored Toast', ['B', 'F', 'T']).ok);
+  assert.ok(checkPhrase('bears of the forest tonight', ['B', 'F', 'T']).ok);
+  assert.ok(checkPhrase('"Big" fun, totally!', ['B', 'F', 'T']).ok);
+  assert.equal(checkPhrase('Bacon Toast', ['B', 'F', 'T']).ok, false);
+  assert.equal(checkPhrase('Bacon Flavored Toast Again', ['B', 'F', 'T']).ok, false);
+  const l = drawLetters(4);
+  assert.equal(new Set(l).size, 4);
+});
+
+test('content pools are big, unique and well formed', async () => {
+  const { PROMPTS } = await import('../js/games/fake-facts/prompts.js');
+  const { TRIVIA } = await import('../js/games/trivia-dash/questions.js');
+  const { POLLS } = await import('../js/games/majority-rules/questions.js');
+  const { QUESTIONS } = await import('../js/games/closest-guess/questions.js');
+  const { DRAW_PROMPTS } = await import('../js/games/doodle-dupes/prompts.js');
+  const { matchesTruth } = await import('../js/games/shared/bluff.js');
+  const uniq = (xs) => new Set(xs).size === xs.length;
+  assert.ok(PROMPTS.length >= 100 && uniq(PROMPTS.map((p) => p.q)));
+  for (const p of PROMPTS) {
+    assert.match(p.q, /_{5}/, p.q);
+    for (const d of p.decoys) assert.ok(!matchesTruth(d, [p.a, ...(p.alt || [])]), `decoy "${d}" matches the truth of: ${p.q}`);
+  }
+  assert.ok(TRIVIA.length >= 120 && uniq(TRIVIA.map((q) => q.q)));
+  for (const q of TRIVIA) assert.ok(q.w.length === 3 && uniq([q.a, ...q.w]), q.q);
+  assert.ok(POLLS.length >= 100 && uniq(POLLS.map((p) => p.q)));
+  assert.ok(QUESTIONS.length >= 90 && uniq(QUESTIONS.map((q) => q.q)));
+  assert.ok(DRAW_PROMPTS.length >= 190 && uniq(DRAW_PROMPTS));
+});

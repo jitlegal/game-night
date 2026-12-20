@@ -65,7 +65,7 @@ export class Bot {
     const c = this.client;
     switch (v.type) {
       case 'text':
-        this.once(`text:${v.id}`, randInt(1500, 5000), () => c.send({ type: 'submit', id: v.id, text: v.numeric ? String(randInt(1, 2500)) : Math.random() < 0.5 && v.suggestions?.length ? pick(v.suggestions) : pick(BOT_LIES) }));
+        this.once(`text:${v.id}`, randInt(1500, 5000), () => c.send({ type: 'submit', id: v.id, text: v.letters ? backronym(v.letters) : v.numeric ? String(randInt(1, 2500)) : Math.random() < 0.5 && v.suggestions?.length ? pick(v.suggestions) : pick(BOT_LIES) }));
         break;
       case 'choices': {
         if (v.id.startsWith('shell:') && !this.autoVip) break;
@@ -112,3 +112,13 @@ export class Bot {
 export function spawnBots(hub, room, count, opts = {}) {
   return Array.from({ length: count }, (_, i) => new Bot({ hub, room, index: i, ...opts }).start());
 }
+
+const BOT_WORDS = {
+  A: ['Angry', 'Awesome', 'Apple'], B: ['Bouncy', 'Banana', 'Brave'], C: ['Crazy', 'Cheese', 'Cosmic'], D: ['Dancing', 'Donut', 'Dizzy'],
+  E: ['Epic', 'Eggs', 'Electric'], F: ['Fluffy', 'Frog', 'Funky'], G: ['Giant', 'Goat', 'Glittery'], H: ['Happy', 'Hamster', 'Hungry'],
+  I: ['Icy', 'Igloo', 'Itchy'], J: ['Jolly', 'Jelly', 'Jumping'], K: ['Kooky', 'Kitten', 'Krazy'], L: ['Lazy', 'Llama', 'Loud'],
+  M: ['Magic', 'Muffin', 'Mighty'], N: ['Noisy', 'Noodle', 'Nifty'], O: ['Odd', 'Otter', 'Orange'], P: ['Purple', 'Pickle', 'Party'],
+  R: ['Rocket', 'Radish', 'Royal'], S: ['Silly', 'Sock', 'Sparkly'], T: ['Tiny', 'Taco', 'Turbo'], V: ['Very', 'Volcano', 'Vivid'],
+  W: ['Wobbly', 'Waffle', 'Wild'], Y: ['Yummy', 'Yak', 'Yellow'], U: ['Ultra', 'Unicorn', 'Upside'], Q: ['Quick'], X: ['Xtra'], Z: ['Zany', 'Zebra'],
+};
+function backronym(letters) { return letters.map((l) => pick(BOT_WORDS[l] || [`${l}ooper`])).join(' '); }

@@ -7,6 +7,7 @@ import { shuffle } from '../../core/util.js';
 import { GameModule } from '../../engine/game-module.js';
 import { avatar, leaderboard, phaseTitle, progressRow, timer } from '../../ui/components.js';
 import { POLLS } from './questions.js';
+import { freshPick } from '../shared/pool.js';
 
 const ROUNDS = 5;
 const T = { intro: 3000, answer: 20000, reveal: 6000, scores: 4500 };
@@ -17,7 +18,7 @@ export default class MajorityRules extends GameModule {
 
   constructor(ctx) {
     super(ctx);
-    this.polls = shuffle(POLLS).slice(0, ROUNDS);
+    this.polls = freshPick('majority', POLLS, ROUNDS).picked;
     this.round = 0;
   }
 

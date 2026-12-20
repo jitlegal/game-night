@@ -8,6 +8,7 @@ import { GameModule } from '../../engine/game-module.js';
 import { BluffRound, revealLine } from '../shared/bluff.js';
 import { leaderboard, phaseTitle, progressRow, promptText, revealCard, timer } from '../../ui/components.js';
 import { PROMPTS } from './prompts.js';
+import { freshPick } from '../shared/pool.js';
 
 const ROUNDS = 3;
 const T = { intro: 3500, write: 60000, vote: 30000, reveal: 4000, scores: 6000 };
@@ -20,7 +21,7 @@ export default class FakeFacts extends GameModule {
 
   constructor(ctx) {
     super(ctx);
-    this.prompts = shuffle(PROMPTS).slice(0, ROUNDS);
+    this.prompts = freshPick('fakefacts', PROMPTS, ROUNDS).picked;
     this.round = 0;
   }
 

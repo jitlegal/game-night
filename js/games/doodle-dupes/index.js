@@ -10,6 +10,7 @@ import { GameModule } from '../../engine/game-module.js';
 import { BluffRound, revealLine } from '../shared/bluff.js';
 import { avatar, drawingCanvas, leaderboard, phaseTitle, progressRow, revealCard, timer } from '../../ui/components.js';
 import { DRAW_PROMPTS } from './prompts.js';
+import { freshPick } from '../shared/pool.js';
 
 const T = { intro: 3500, draw: 90000, grace: 1500, caption: 45000, vote: 25000, reveal: 4000, scores: 6000 };
 const MAX_PREVIEW_STROKES = 600;
@@ -30,7 +31,8 @@ export default class DoodleDupes extends GameModule {
 
   onStart() {
     this.artists = this.ctx.activePlayers().map((p) => p.id);
-    const prompts = shuffle(DRAW_PROMPTS);
+    const { picked, rest } = freshPick('doodle', DRAW_PROMPTS, this.artists.length);
+    const prompts = [...picked, ...rest];
     this.artists.forEach((pid, i) => { this.prompt.set(pid, prompts[i]); this.preview.set(pid, []); this.version.set(pid, 0); });
     this.spare = prompts.slice(this.artists.length);
     this.say('Check your phones for your secret prompt, and start drawing!');

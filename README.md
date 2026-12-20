@@ -4,7 +4,7 @@ Couch party games in the browser. Open the **Host** on a TV or laptop, scan the 
 
 ![Lobby with QR code](docs/screenshots/lobby.png)
 
-**Games included**
+**Games included** (the TV remembers which questions and prompts it has used, so you won't see repeats until a game's pool runs out)
 
 | Game | Players | What happens |
 | --- | --- | --- |
@@ -13,6 +13,8 @@ Couch party games in the browser. Open the **Host** on a TV or laptop, scan the 
 | 🎨 **Doodle Dupes** | 2–10 | Everyone secretly draws a silly prompt on their phone. For each drawing, the others invent fake titles and everyone votes for the real one. |
 | 🗳️ **Majority Rules** | 3–10 | A poll with no right answer. Pick what you think most people will pick; everyone in the biggest group scores. 5 rounds. |
 | 🎯 **Closest Guess** | 1–10 | Estimation trivia ("How many keys on a piano?"). Type a number; the closest guesses score, and an exact answer earns a bonus. 5 rounds. |
+| 🧠 **Trivia Dash** | 1–10 | 8 quick multiple-choice questions from a 131-question bank. Right answers score 500, plus up to 500 more for speed. |
+| 🔠 **Backronyms** | 3–10 | The TV shows a theme and letters ("A breakfast cereal: B · F · T"). Everyone writes a phrase with those first letters, then votes for the best one. |
 
 **Answer time:** if the timers feel rushed, pick **Short, Normal, Long (×1.5), Extra long (×2) or No rush (×3)** beside "Pick a game" in the lobby. It stretches every phase where players type, draw, pick or vote (for example, Fake Facts gives 60 s to write a lie on Normal and 90 s on Long). Reveals and Fast Fingers' reflex rounds keep their pace. The TV remembers the choice. Rounds still end early once everyone has answered.
 

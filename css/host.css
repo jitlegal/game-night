@@ -44,8 +44,7 @@
 .player-slot { background: none; border: 0; padding: 0.4em; cursor: pointer; animation: pop-in 0.4s ease; }
 .player-slot.empty { display: grid; place-items: center; cursor: default; }
 .empty-face { width: 1.8em; height: 1.8em; font-size: 1.9em; border-radius: 50%; border: 3px dashed var(--line); display: grid; place-items: center; color: var(--line); }
-.game-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6em; font-size: 0.72em; }
-.game-card-tag { min-height: 2.4em; }
+.game-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6em; font-size: 0.68em; }
 .game-card {
   text-align: left; display: flex; flex-direction: column; gap: 0.2em; padding: 0.8em 1em; border-radius: 22px; cursor: pointer;
   border: 0; color: #1a1336; box-shadow: 0 0.35em 0 rgba(0,0,0,0.35); transition: transform 0.15s;
@@ -57,7 +56,9 @@
 .game-doodle { background: linear-gradient(135deg, #72efdd, #2ec4b6); }
 .game-majority { background: linear-gradient(135deg, #a5b4fc, #8338ec); }
 .game-closest { background: linear-gradient(135deg, #bef264, #06d6a0); }
-.game-card-icon { font-size: 2em; }
+.game-trivia { background: linear-gradient(135deg, #93c5fd, #3a86ff); }
+.game-backronyms { background: linear-gradient(135deg, #fdba74, #f97316); }
+.game-card-icon { font-size: 1.7em; line-height: 1; }
 .game-card-title { font-weight: 900; font-size: 1.35em; }
 .game-card-tag { font-size: 0.9em; }
 .game-card-note { font-size: 0.8em; font-weight: 800; opacity: 0.7; margin-top: auto; }
@@ -216,3 +217,25 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .qd-stopwatch.hidden-time { color: var(--ink-dim); animation: pulse 1.2s infinite; }
 .qd-clock-hint { font-size: 1.5em; color: var(--ink-dim); margin: 0; }
 .qd-answer { color: var(--accent); font-weight: 800; }
+
+/* Trivia Dash */
+.option.td-right { background: rgba(6, 214, 160, 0.3); outline: 0.15em solid var(--good); }
+.option.td-wrong { opacity: 0.45; }
+.td-who { margin-left: auto; display: flex; gap: 0.2em; }
+.td-gains { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; }
+.td-gain { display: flex; align-items: center; gap: 0.5em; background: var(--panel); border-left: 0.3em solid var(--c); border-radius: 14px; padding: 0.35em 0.8em; font-size: 1.2em; animation: slide-up 0.35s ease both; animation-delay: calc(var(--i) * 0.08s); }
+.td-gain strong { color: var(--good); }
+.td-none { font-size: 1.4em; color: var(--ink-dim); }
+
+/* Backronyms */
+.bk-theme { font-size: 2.6em; font-weight: 900; text-align: center; }
+.bk-theme.small { font-size: 1.6em; color: var(--ink-dim); }
+.bk-letters { display: flex; gap: 0.4em; }
+.bk-letters span { font-size: 5em; font-weight: 900; width: 1.25em; height: 1.25em; display: grid; place-items: center; background: var(--accent); color: #1a1336; border-radius: 0.2em; box-shadow: 0 0.08em 0 #b89400; animation: pop-in 0.4s ease both; animation-delay: calc(var(--i) * 0.15s); }
+.bk-entries { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6em; width: 90%; }
+.bk-entry { background: var(--panel-strong); border-radius: 16px; padding: 0.55em 0.9em; font-size: 1.35em; font-weight: 800; display: flex; align-items: center; gap: 0.6em; animation: pop-in 0.35s ease both; animation-delay: calc(var(--i) * 0.08s); }
+.bk-entry.revealed { border-left: 0.3em solid var(--c); }
+.bk-entry.win { background: rgba(6, 214, 160, 0.28); outline: 0.15em solid var(--good); }
+.bk-text { flex: 1; }
+.bk-author { font-size: 0.7em; }
+.bk-votes { display: flex; gap: 0.15em; }
