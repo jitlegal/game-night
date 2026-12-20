@@ -4,7 +4,10 @@
  */
 import { h } from '../core/vdom.js';
 import { pick } from '../core/util.js';
-import { PALETTE, WIDTHS, encodeDrawing, encodeStroke, simplify } from '../core/strokes.js';
+import { PALETTE, WIDTH_ORDER, encodeDrawing, encodeStroke, simplify } from '../core/strokes.js';
+
+/** The eraser paints with the canvas background color (palette index 1, white). */
+const ERASER = 1;
 import { vibrate } from '../core/device.js';
 import { timer } from '../ui/components.js';
 import { DrawPad } from './draw-pad.js';
@@ -89,36 +92,54 @@ export function createWidgets(ctx) {
     s.view = v;
     s.color = s.color ?? 0;
     s.width = s.width ?? 1;
+    // small screens start in full-screen drawing mode; the ⤢ button toggles it
+    s.focus = s.focus ?? (window.innerHeight < 820 || window.innerWidth < 500);
     const pad = () => s.pad;
-    return h('div.w-draw', { key: `draw-${v.id}` },
-      h('div.w-kicker', v.title || 'Draw this:'),
-      h('p.w-prompt.draw-prompt', v.prompt),
-      h('div.w-canvas-wrap', h('canvas.w-canvas', { key: `pad-${v.id}`, hook: {
-        mount: (el) => {
-          s.pad = new DrawPad(el, {
-            storageKey: `gn-draw:${v.id}`,
-            onStroke: (stroke, i) => ctx.sendQuiet({ type: 'stroke', id: v.id, i, s: encodeStroke(stroke) }),
-            onUndo: (n) => ctx.sendQuiet({ type: 'undo', id: v.id, n }),
-          });
-          s.pad.color = s.color;
-          s.pad.width = s.width;
-          // resend restored strokes (after a reload) so the big screen preview catches up
-          s.pad.strokes.forEach((stroke, i) => ctx.sendQuiet({ type: 'stroke', id: v.id, i, s: encodeStroke(stroke) }));
-        },
-        unmount: () => { s.pad?.destroy(); },
-      } })),
-      h('div.w-palette', PALETTE.map((c, i) => h(`button.swatch${s.color === i ? '.on' : ''}`, {
-        key: `c${i}`, style: { '--sw': c }, 'aria-label': `color ${i + 1}`,
-        onclick: () => { s.color = i; if (pad()) pad().color = i; ctx.rerender(); },
+    const setColor = (i) => { s.color = i; s.eraser = false; if (pad()) pad().color = i; ctx.rerender(); };
+    const setEraser = () => {
+      s.eraser = !s.eraser;
+      if (pad()) pad().color = s.eraser ? ERASER : s.color;
+      if (s.eraser && s.width < 1 && pad()) { pad().width = 1; }
+      ctx.rerender();
+    };
+    const tool = (label, title, onclick, on = false, disabled = false) =>
+      h(`button.btn.tool${on ? '.on' : ''}`, { key: title, title, 'aria-label': title, disabled, onclick }, label);
+    return h(`div.w-draw${s.focus ? '.focus' : ''}`, { key: `draw-${v.id}` },
+      h('div.draw-top',
+        h('div.draw-top-text', s.focus ? null : h('div.w-kicker', v.title || 'Draw this:'), h('p.w-prompt.draw-prompt', v.prompt)),
+        s.focus && v.deadline ? timer(v.deadline) : null,
+        h('button.btn.tool.focus-toggle', { title: s.focus ? 'Exit full screen' : 'Full screen drawing', onclick: () => { s.focus = !s.focus; ctx.rerender(); } }, s.focus ? '⤡' : '⤢')),
+      h('div.w-canvas-wrap',
+        h('canvas.w-canvas', { key: `pad-${v.id}`, hook: {
+          mount: (el) => {
+            s.pad = new DrawPad(el, {
+              storageKey: `gn-draw:${v.id}`,
+              onStroke: (stroke, i) => { ctx.sendQuiet({ type: 'stroke', id: v.id, i, s: encodeStroke(stroke) }); ctx.rerender(); },
+              onUndo: (n) => { ctx.sendQuiet({ type: 'undo', id: v.id, n }); ctx.rerender(); },
+              onView: () => ctx.rerender(),
+            });
+            s.pad.color = s.eraser ? ERASER : s.color;
+            s.pad.width = s.width;
+            // resend restored strokes (after a reload) so the big screen preview catches up
+            s.pad.strokes.forEach((stroke, i) => ctx.sendQuiet({ type: 'stroke', id: v.id, i, s: encodeStroke(stroke) }));
+          },
+          unmount: () => { s.pad?.destroy(); },
+        } }),
+        s.pad?.zoomed ? h('button.zoom-chip', { onclick: () => pad().resetZoom() }, `${s.pad.view.z.toFixed(1)}× · tap to reset`) : null),
+      h('div.w-palette', PALETTE.map((c, i) => i === ERASER ? null : h(`button.swatch${!s.eraser && s.color === i ? '.on' : ''}`, {
+        key: `c${i}`, style: { '--sw': c }, 'aria-label': `color ${i + 1}`, onclick: () => setColor(i),
       }))),
       h('div.w-row.tools',
-        WIDTHS.map((w, i) => h(`button.btn.tool${s.width === i ? '.on' : ''}`, { key: `w${i}`, onclick: () => { s.width = i; if (pad()) pad().width = i; ctx.rerender(); } },
-          h('span.brush-dot', { style: { '--d': `${6 + i * 7}px` } }))),
-        h('button.btn.tool', { onclick: () => pad()?.undo() }, '↶'),
-        h('button.btn.tool', { onclick: () => { if (confirm('Clear your drawing?')) pad()?.clear(); } }, '🗑')),
-      h('div.w-row',
+        WIDTH_ORDER.map((w) => tool(h('span.brush-dot', { style: { '--d': `${{ 3: 4, 0: 7, 1: 12, 2: 20 }[w]}px` } }), `brush ${w}`,
+          () => { s.width = w; if (pad()) pad().width = w; ctx.rerender(); }, s.width === w)),
+        tool('🧽', 'Eraser', setEraser, !!s.eraser)),
+      h('div.w-row.tools',
+        tool('↶', 'Undo', () => pad()?.undo(), false, !pad()?.strokes.length),
+        tool('↷', 'Redo', () => pad()?.redo(), false, !pad()?.redoStack.length),
+        tool('🗑', 'Clear', () => { if (confirm('Clear your drawing? (Redo brings it back)')) pad()?.clear(); }, false, !pad()?.strokes.length),
         h('button.btn.primary.grow', { disabled: !!s.pending || !!s.sent, onclick: () => submitDrawing(v) }, s.sent ? 'Sending…' : v.submitLabel || 'Done')),
-      v.deadline ? timer(v.deadline) : null);
+      !s.focus && v.deadline ? timer(v.deadline) : null,
+      s.focus ? null : h('p.w-sub', 'Tip: pinch with two fingers to zoom in for detail.'));
   }
 
   /* -------------------------------------------------------------- tap */

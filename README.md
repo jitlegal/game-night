@@ -10,7 +10,7 @@ Couch party games in the browser. Open the **Host** on a TV or laptop, scan the 
 | --- | --- | --- |
 | 🤥 **Fake Facts** | 2–10 | A true fact with a blank. Everyone writes a believable lie, then tries to spot the truth. 3 rounds; the last one is worth double. |
 | ⚡ **Fast Fingers** | 1–10 | Five different reflex rounds: Quick Draw (tap on DRAW!, beware fake-outs), Button Mash (rocket race), Quick Math (fastest right answer), Stop the Clock (tap at 10.00 s after the stopwatch vanishes) and Odd One Out (spot the tile with the different emoji, double points). |
-| 🎨 **Doodle Dupes** | 2–10 | Everyone secretly draws a silly prompt on their phone. For each drawing, the others invent fake titles and everyone votes for the real one. |
+| 🎨 **Doodle Dupes** | 2–10 | Everyone secretly draws a silly prompt on their phone. For each drawing, the others invent fake titles and everyone votes for the real one. On phones the pad opens full screen, and you can pinch to zoom in 4× for detail. |
 | 🗳️ **Majority Rules** | 3–10 | A poll with no right answer. Pick what you think most people will pick; everyone in the biggest group scores. 5 rounds. |
 | 🎯 **Closest Guess** | 1–10 | Estimation trivia ("How many keys on a piano?"). Type a number; the closest guesses score, and an exact answer earns a bonus. 5 rounds. |
 | 🧠 **Trivia Dash** | 1–10 | 8 quick multiple-choice questions from a 131-question bank. Right answers score 500, plus up to 500 more for speed. |

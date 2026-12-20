@@ -5,7 +5,10 @@
  */
 export const GRID = 1000;
 export const PALETTE = ['#1b1b1f', '#ffffff', '#e63946', '#f4a261', '#ffd60a', '#2a9d8f', '#3a86ff', '#8338ec', '#ff70a6', '#8d5a3b'];
-export const WIDTHS = [6, 14, 32];
+// index order is part of the wire format; 3 = extra fine was added last
+export const WIDTHS = [6, 14, 32, 3];
+/** Brush buttons in the order shown on phones, thinnest first. */
+export const WIDTH_ORDER = [3, 0, 1, 2];
 export const LIMITS = { maxStrokes: 600, maxPoints: 30000, maxChars: 200000 };
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';

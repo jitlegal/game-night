@@ -54,9 +54,9 @@
 
 .w-draw { gap: 0.6em; }
 .draw-prompt { color: var(--accent); }
-.w-canvas-wrap { width: 100%; max-width: min(100%, 60dvh); align-self: center; }
+.w-canvas-wrap { width: 100%; max-width: min(100%, 60dvh); align-self: center; position: relative; }
 .w-canvas { width: 100%; aspect-ratio: 1; display: block; background: #fff; border-radius: 14px; touch-action: none; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
-.w-palette { display: grid; grid-template-columns: repeat(10, 1fr); gap: 0.3em; }
+.w-palette { display: grid; grid-template-columns: repeat(9, 1fr); gap: 0.3em; }
 .swatch { aspect-ratio: 1; border-radius: 50%; background: var(--sw); border: 3px solid rgba(255,255,255,0.25); padding: 0; cursor: pointer; }
 .swatch.on { border-color: var(--accent); transform: scale(1.15); }
 .tools .btn.tool { flex: 1; min-height: 44px; padding: 0.3em; }
@@ -80,3 +80,17 @@
 .w-top { list-style: none; padding: 0; margin: 0; width: 100%; display: flex; flex-direction: column; gap: 0.4em; }
 .w-top li { display: flex; justify-content: space-between; background: var(--panel); border-radius: 12px; padding: 0.6em 0.9em; font-weight: 800; }
 .w-results .w-options { width: 100%; }
+
+/* drawing: top bar, full-screen mode, zoom chip */
+.draw-top { display: flex; align-items: center; gap: 0.6em; }
+.draw-top-text { flex: 1; min-width: 0; }
+.draw-top .w-prompt { margin: 0; }
+.focus-toggle { flex: none; min-width: 44px; }
+.w-draw.focus { position: fixed; inset: 0; z-index: 8; background: var(--bg, #1a1336); padding: max(0.5em, env(safe-area-inset-top)) 0.5em max(0.5em, env(safe-area-inset-bottom)); gap: 0.45em; overflow: hidden; }
+.w-draw.focus .draw-prompt { font-size: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-draw.focus .draw-top .timer { flex: none; }
+.w-draw.focus .w-canvas-wrap { max-width: min(100%, calc(100dvh - 13.5em)); }
+.w-draw.focus .w-canvas { border-radius: 8px; }
+.w-draw.focus .w-palette { gap: 0.25em; }
+.w-draw .tools .btn.tool:disabled { opacity: 0.35; }
+.zoom-chip { position: absolute; top: 0.4em; left: 50%; transform: translateX(-50%); background: rgba(26, 19, 54, 0.85); color: #fff; border: 0; border-radius: 999px; padding: 0.35em 0.8em; font-weight: 800; font-size: 0.85em; }
