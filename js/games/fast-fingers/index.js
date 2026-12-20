@@ -49,6 +49,9 @@ export default class FastFingers extends GameModule {
     this.fakeWord = null;
     this.goAt = null;
     this.results = null;
+    const last = this.r === ROUNDS.length - 1;
+    if (this.round.kind === 'draw') this.say(`${last ? 'Final round!' : `Round ${this.r + 1}.`} Quick Draw. Tap the moment you see draw${this.round.fakes ? ", and watch out for fakes" : ''}.`);
+    else this.say(`${last ? 'Final round!' : `Round ${this.r + 1}.`} Button Mash! Get those thumbs ready.`);
     this.setPhase('intro', 3500, () => (this.round.kind === 'draw' ? this.startSteady() : this.startCountdown()));
   }
 
@@ -148,6 +151,11 @@ export default class FastFingers extends GameModule {
     for (const r of rows) this.ctx.addPoints(r.pid, r.pts);
     this.results = rows;
     this.ctx.sfx('reveal');
+    const winners = rows.filter((r) => !r.missed && !r.falseStart && r.pts > 0 && r.pts === Math.max(...rows.map((x) => x.pts)));
+    const jumped = rows.filter((r) => r.falseStart);
+    if (!winners.length) this.say(jumped.length ? 'Everybody jumped the gun!' : 'Nobody? Really?');
+    else if (this.round.kind === 'draw') this.say(`Fastest hand in the room: ${this.names(winners.map((r) => r.pid))}, in ${winners[0].ms} milliseconds!${jumped.length ? ` And ${this.names(jumped.map((r) => r.pid))} jumped the gun.` : ''}`);
+    else this.say(`${this.names(winners.map((r) => r.pid))} mashed ${winners[0].taps} times! Unstoppable.`);
     this.setPhase('result', 4500, () => this.nextRound());
   }
 

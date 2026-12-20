@@ -71,7 +71,7 @@ class MyGame {
 }
 ```
 
-`ctx`: `players, activePlayers, player, isConnected, rtt, addPoints, gameScore, gameScores, now, scale, setTimeout, clearTimeout, clearTimers, update, sfx, end`.
+`ctx`: `players, activePlayers, player, isConnected, rtt, addPoints, gameScore, gameScores, now, scale, setTimeout, clearTimeout, clearTimers, update, sfx, announce, end`. `announce(text)` queues a spoken line on the Host (ElevenLabs or the browser voice, see `js/core/announcer.js`).
 
 **Phone widgets:**
 

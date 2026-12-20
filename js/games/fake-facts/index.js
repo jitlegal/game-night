@@ -5,12 +5,15 @@
 import { h } from '../../core/vdom.js';
 import { shuffle } from '../../core/util.js';
 import { GameModule } from '../../engine/game-module.js';
-import { BluffRound } from '../shared/bluff.js';
+import { BluffRound, revealLine } from '../shared/bluff.js';
 import { leaderboard, phaseTitle, progressRow, promptText, revealCard, timer } from '../../ui/components.js';
 import { PROMPTS } from './prompts.js';
 
 const ROUNDS = 3;
 const T = { intro: 3500, write: 60000, vote: 30000, reveal: 4000, scores: 6000 };
+
+/** Reads a fill-in-the-blank prompt aloud. */
+export function spoken(q) { return q.replace(/_{2,}/g, 'blank'); }
 
 export default class FakeFacts extends GameModule {
   static meta = { id: 'fakefacts', title: 'Fake Facts', tagline: 'Bluff your friends with believable lies', icon: '🤥', minPlayers: 2, maxPlayers: 10 };
@@ -32,6 +35,7 @@ export default class FakeFacts extends GameModule {
     this.q = this.prompts[this.round - 1];
     this.bluff = new BluffRound({ truth: this.q.a, alts: this.q.alt || [], houseLies: this.q.decoys });
     this.result = null;
+    this.say(this.mult > 1 ? 'Final round! Everything is worth double. ' + spoken(this.q.q) : `Round ${this.round}. ${spoken(this.q.q)}`);
     this.setPhase('intro', T.intro, () => this.startWrite());
   }
 
@@ -39,6 +43,7 @@ export default class FakeFacts extends GameModule {
 
   startVote() {
     this.bluff.buildOptions();
+    this.say('Pens down! Now find the truth.');
     this.setPhase('vote', T.vote, () => this.startReveal());
   }
 
@@ -51,6 +56,7 @@ export default class FakeFacts extends GameModule {
   showStep() {
     const s = this.result.steps[this.step];
     this.ctx.sfx(s.truth ? 'reveal' : 'boo');
+    this.say(revealLine(s, (ids) => this.names(ids)));
     this.setPhase('reveal', T.reveal, () => {
       this.step++;
       if (this.step < this.result.steps.length) this.showStep();

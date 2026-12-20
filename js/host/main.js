@@ -2,6 +2,7 @@
 import { h, render } from '../core/vdom.js';
 import { makeRoomCode, sleep } from '../core/util.js';
 import { sfx } from '../core/audio.js';
+import { announcer, DEFAULT_VOICE } from '../core/announcer.js';
 import { toggleFullscreen } from '../core/device.js';
 import { qrCanvas } from '../core/qr.js';
 import { joinUrl, loadTurnServers, runtimeConfig, saveTurnServers } from '../config.js';
@@ -74,7 +75,7 @@ async function openRoom() {
   server.attach(transport);
   transport.onStatus = (s) => { ui.signaling = s; draw(); };
 
-  engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), onRender: draw, onChange: saveSession });
+  engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => announcer.say(t), onRender: draw, onChange: saveSession });
   server.on('roster', saveSession);
 
   if (cfg.bots) {
@@ -85,6 +86,7 @@ async function openRoom() {
 
   ui.screen = 'room';
   saveSession();
+  if (saved?.room !== room) announcer.say('Welcome to Game Night! Grab your phone, scan the code, and join the party.');
   startDeadlineTicker();
   draw();
 }
@@ -99,8 +101,8 @@ function topBar() {
     h('div.topbar-actions',
       ui.signaling !== 'ok' ? h('span.warn-chip', { title: 'Players already in are fine. New players cannot join until this clears.' }, '⚠ Lobby offline, reconnecting…') : null,
       inGame ? h('button.btn.ghost', { onclick: () => { if (confirm('End this game and return to the lobby? No points are awarded.')) engine.toLobby(); } }, '⏏ End game') : null,
-      h('button.btn.icon', { title: 'Connection settings', onclick: () => { ui.settings = true; draw(); } }, '⚙'),
-      h('button.btn.icon', { title: sfx.muted ? 'Unmute' : 'Mute', onclick: () => { sfx.setMuted(!sfx.muted); draw(); } }, sfx.muted ? '🔇' : '🔊'),
+      h('button.btn.icon', { title: 'Settings (announcer, connection)', onclick: () => { ui.settings = true; draw(); } }, '⚙'),
+      h('button.btn.icon', { title: sfx.muted ? 'Unmute' : 'Mute', onclick: () => { sfx.setMuted(!sfx.muted); announcer.setMuted(sfx.muted); draw(); } }, sfx.muted ? '🔇' : '🔊'),
       h('button.btn.icon', { title: 'Full screen', onclick: () => toggleFullscreen() }, '⛶')));
 }
 
@@ -172,6 +174,53 @@ function parseTurnForm(form) {
   return [{ urls: raw.split(',').map((u) => u.trim()).filter(Boolean), username: form.username.trim(), credential: form.credential }];
 }
 
+const MODES = [
+  ['elevenlabs', 'ElevenLabs voice'],
+  ['browser', 'Built-in voice (free)'],
+  ['off', 'Off'],
+];
+
+function closeSettings() { ui.settings = false; ui.turnForm = null; ui.annForm = null; ui.annStatus = ''; draw(); }
+
+function announcerSection() {
+  if (!ui.annForm) ui.annForm = { ...announcer.settings };
+  const f = ui.annForm;
+  const input = (label, k, type, ph, hint) => h('label.field', h('span', label),
+    h('input', { type, placeholder: ph, value: f[k], autocomplete: 'off', spellcheck: false, oninput: (e) => { f[k] = e.target.value.trim(); } }),
+    hint ? h('small.hint', hint) : null);
+  return h('section.settings-section',
+    h('h3', '🎙️ Announcer'),
+    h('div.segmented', MODES.map(([id, label]) =>
+      h(`button.btn${f.mode === id ? '.primary' : ''}`, { key: id, onclick: () => { f.mode = id; draw(); } }, label))),
+    f.mode === 'elevenlabs' ? h('div.settings-fields',
+      input('ElevenLabs API key', 'apiKey', 'password', 'sk_…', 'From elevenlabs.io → Developers → API keys. A key limited to Text to Speech is enough.'),
+      input('Voice ID (optional)', 'voiceId', 'text', DEFAULT_VOICE, 'Copy any voice ID from your ElevenLabs Voices page. Blank uses "George".'),
+      h('p.hint', 'The key is saved only in this browser and is sent only to ElevenLabs, never to phones. Lines are cached, so repeats cost no credits. If ElevenLabs fails, the built-in voice takes over.'))
+      : null,
+    f.mode === 'elevenlabs' && announcer.charsUsed ? h('p.hint', `ElevenLabs characters used this session: ${announcer.charsUsed}`) : null,
+    ui.annStatus ? h('p.status-line', ui.annStatus)
+      : f.mode === 'elevenlabs' && announcer.lastError ? h('p.status-line', `⚠ Last ElevenLabs error, so the built-in voice filled in: ${friendlyElevenError(announcer.lastError)}`) : null,
+    h('div.modal-actions.left',
+      h('button.btn', { onclick: async () => {
+        announcer.configure(cleanAnn(f));
+        ui.annStatus = 'Testing…';
+        draw();
+        const r = await announcer.test();
+        ui.annStatus = r.ok ? (r.via === 'elevenlabs' ? '✅ ElevenLabs voice works.' : '✅ Built-in voice works.') : `⚠ ${friendlyElevenError(r.error)}`;
+        draw();
+      } }, '▶ Test voice')));
+}
+
+function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE }; }
+
+function friendlyElevenError(msg = '') {
+  if (/ 401/.test(msg)) return `ElevenLabs rejected the key (${msg}). Check it, and that it has Text to Speech access.`;
+  if (/ 402| 429|quota/i.test(msg)) return `ElevenLabs says you're out of credits or rate limited (${msg}).`;
+  if (/ 404|voice/i.test(msg)) return `ElevenLabs couldn't find that voice ID (${msg}).`;
+  if (/Failed to fetch|NetworkError/i.test(msg)) return "Couldn't reach ElevenLabs. Check this screen's internet connection.";
+  return msg || 'ElevenLabs failed.';
+}
+
 function settingsModal() {
   if (!ui.turnForm) {
     const current = loadTurnServers()[0] || {};
@@ -180,21 +229,25 @@ function settingsModal() {
   const form = ui.turnForm;
   const field = (label, k, type = 'text', ph = '') => h('label.field', h('span', label),
     h('input', { type, placeholder: ph, value: form[k], oninput: (e) => { form[k] = e.target.value; } }));
-  return h('div.modal-backdrop', { onclick: (e) => { if (e.target === e.currentTarget) { ui.settings = false; draw(); } } },
-    h('div.modal',
-      h('h2', 'Connection settings'),
-      h('p', 'Phones connect straight to this screen. Some networks (hotels, offices, guest Wi-Fi) block that. A TURN relay fixes it: only this screen needs the details, phones need nothing. See the README for a free Cloudflare TURN setup.'),
-      field('TURN URL(s), or paste the JSON from Cloudflare', 'urls', 'text', 'turns:turn.cloudflare.com:443?transport=tcp'),
-      field('Username', 'username'),
-      field('Credential', 'credential', 'password'),
-      h('p.hint', 'Saved in this browser only. Reload this page to apply; players keep their seats.'),
+  return h('div.modal-backdrop', { onclick: (e) => { if (e.target === e.currentTarget) closeSettings(); } },
+    h('div.modal.settings',
+      h('h2', 'Settings'),
+      announcerSection(),
+      h('details.settings-section', { open: !!form.urls },
+        h('summary', h('h3', '🌐 Connection (only for networks that block phones)')),
+        h('p', 'Phones connect straight to this screen. Some networks (hotels, offices, guest Wi-Fi) block that. A TURN relay fixes it: only this screen needs the details, phones need nothing. See the README for a free Cloudflare TURN setup.'),
+        field('TURN URL(s), or paste the JSON from Cloudflare', 'urls', 'text', 'turns:turn.cloudflare.com:443?transport=tcp'),
+        field('Username', 'username'),
+        field('Credential', 'credential', 'password'),
+        h('p.hint', 'Reload this page to apply connection changes; players keep their seats.'),
+        h('button.btn', { onclick: () => { saveTurnServers([]); ui.turnForm = null; draw(); } }, 'Clear relay')),
       h('div.modal-actions',
-        h('button.btn', { onclick: () => { saveTurnServers([]); ui.settings = false; ui.turnForm = null; draw(); } }, 'Clear'),
+        h('button.btn', { onclick: closeSettings }, 'Cancel'),
         h('button.btn.primary', { onclick: () => {
+          announcer.configure(cleanAnn(ui.annForm));
+          announcer.lastError = null;
           saveTurnServers(parseTurnForm(form));
-          ui.settings = false;
-          ui.turnForm = null;
-          draw();
+          closeSettings();
         } }, 'Save'))));
 }
 

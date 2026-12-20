@@ -26,6 +26,15 @@ export class GameModule {
   onPlayerRejoin() {}
   dispose() {}
 
+  /** Announcer line (spoken on the TV). Safe to call anywhere; queued and skipped if stale. */
+  say(text) { this.ctx.announce?.(text); }
+
+  /** Display names for player ids, joined for speech: "Ana, Ben and Cy". */
+  names(ids) {
+    const n = ids.map((id) => this.ctx.player(id)?.name).filter(Boolean);
+    return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`;
+  }
+
   /** Helper used by all three games: switch phase, set the deadline, arm the timer. */
   setPhase(name, ms, next) {
     this.ctx.clearTimers();

@@ -56,6 +56,25 @@ The whole folder is the site. Nothing to build.
 
 ---
 
+## Announcer (ElevenLabs)
+
+A game-show announcer on the TV welcomes players by name, reads out each question, calls out who fooled whom, and crowns the winner. Open **⚙ Settings** on the Host and pick a voice:
+
+- **ElevenLabs voice:** paste an [ElevenLabs](https://elevenlabs.io) API key (Developers → API keys; a key restricted to *Text to Speech* is enough) and, optionally, any voice ID from your Voices page. The default is the premade voice "George" on the low-latency `eleven_flash_v2_5` model. Press **▶ Test voice** to check it.
+- **Built-in voice (free):** the browser's own speech voice. This is the default, and it needs no account.
+- **Off.**
+
+How it works and what it costs:
+
+- The TV's browser calls `POST https://api.elevenlabs.io/v1/text-to-speech/<voice>` directly. There is still no server. The key is stored only in that browser's `localStorage` and is never sent to phones or committed anywhere.
+- Every clip is cached in the browser (Cache Storage), so repeated lines ("Pens down!", the game intros) only cost credits once. A typical game uses roughly 1,000–2,000 characters of new lines.
+- If ElevenLabs fails (bad key, out of credits, offline), that line falls back to the built-in voice and the settings panel shows why. The 🔊 button mutes sounds and the announcer together.
+- Because the key lives in the browser, use a key you can revoke, and host on a domain you control if you share the Host page widely. Any page on the same origin (for GitHub Pages, every project under `<user>.github.io`) can read that origin's `localStorage`.
+
+Games add lines with `this.say('text')` (from `GameModule`) or `ctx.announce('text')`. Lines queue so they never talk over each other, and a line that waits more than 6 seconds is skipped because the moment has passed.
+
+---
+
 ## How it works
 
 ```
@@ -127,7 +146,7 @@ export default class MyGame extends GameModule {
 
 2. Register it in `js/games/index.js`. That's it: the lobby card, VIP picker, scoring and podium come from the shell.
 
-The `ctx` API: `players()`, `activePlayers()`, `player(id)`, `addPoints(id, n)`, `gameScores()`, `setTimeout(fn, ms)`, `clearTimers()`, `now()`, `rtt(id)`, `update(urgent?)`, `sfx(name)` and `end()`. Widget descriptor fields are documented in `js/controller/widgets.js`.
+The `ctx` API: `players()`, `activePlayers()`, `player(id)`, `addPoints(id, n)`, `gameScores()`, `setTimeout(fn, ms)`, `clearTimers()`, `now()`, `rtt(id)`, `update(urgent?)`, `sfx(name)`, `announce(text)` and `end()`. Widget descriptor fields are documented in `js/controller/widgets.js`.
 
 ---
 
@@ -141,7 +160,7 @@ join/index.html       phone controller
 css/                  base, host (16:9 stage), controller (portrait)
 vendor/               PeerJS 1.5.5 and qrcode-generator 1.4.4 (MIT), vendored so game night never depends on a CDN
 js/config.js          broker, ICE/TURN, timings, URL overrides
-js/core/              vdom, utilities, Web Audio sfx, wake lock + haptics, stroke codec, QR
+js/core/              vdom, utilities, Web Audio sfx, announcer (ElevenLabs + browser voice), wake lock + haptics, stroke codec, QR
 js/net/               protocol (types, diff/patch), transports, HostServer, ControllerClient
 js/engine/            GameEngine shell + GameModule interface
 js/ui/components.js   shared Host-side view pieces (avatars, timers, leaderboards, drawings)

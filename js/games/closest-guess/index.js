@@ -46,6 +46,7 @@ export default class ClosestGuess extends GameModule {
     this.guesses = new Map();
     this.rows = null;
     this.deltas = new Map();
+    this.say(`${this.mult > 1 ? 'Final round, double points!' : `Round ${this.round}.`} ${this.q.q}`);
     this.setPhase('intro', T.intro, () => this.setPhase('guess', T.guess, () => this.reveal()));
   }
 
@@ -62,6 +63,11 @@ export default class ClosestGuess extends GameModule {
     });
     for (const r of this.rows) { this.deltas.set(r.pid, r.pts); this.ctx.addPoints(r.pid, r.pts); }
     this.ctx.sfx('reveal');
+    const best = this.rows.filter((r) => r.place === 1);
+    const ans = `The answer is ${this.answerText()}.`;
+    if (!best.length) this.say(`${ans} No guesses this time!`);
+    else if (best[0].exact) this.say(`${ans} Spot on, ${this.names(best.map((r) => r.pid))}! Bullseye!`);
+    else this.say(`${ans} Closest guess goes to ${this.names(best.map((r) => r.pid))}.`);
     this.setPhase('reveal', T.reveal, () => this.setPhase('scores', T.scores, () => this.nextRound()));
   }
 

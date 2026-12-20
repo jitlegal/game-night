@@ -122,3 +122,11 @@ export class BluffRound {
     return { deltas, steps };
   }
 }
+
+/** Announcer line for one bluff reveal card (Fake Facts and Doodle Dupes). */
+export function revealLine(step, names) {
+  const who = names(step.voters);
+  if (step.truth) return step.voters.length ? `The truth is ${step.option.text}! Nice work, ${who}.` : `The truth is ${step.option.text}. Nobody found it!`;
+  const by = step.option.house ? 'our house lie' : `a lie by ${names(step.option.authors)}`;
+  return `${step.option.text}... is ${by}! ${who} fell for it.`;
+}

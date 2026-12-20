@@ -16,13 +16,14 @@ function setup(nBots, { latency = 5 } = {}) {
   server.attach(hub.hostTransport());
   const phases = [];
   let renders = 0;
+  const lines = [];
   const engine = new GameEngine({
-    server, games: GAMES, timeScale: SPEED,
+    server, games: GAMES, timeScale: SPEED, announce: (t) => lines.push(t),
     onRender: () => { renders++; engine.hostView(); },
   });
   const bots = Array.from({ length: nBots }, (_, i) => new Bot({ hub, room: 'TEST', index: i, speed: SPEED, falseStartRate: 0 }).start());
   const teardown = () => { bots.forEach((b) => b.stop()); server.destroy(); engine._disposeModule(); };
-  return { hub, server, engine, bots, phases, teardown, renders: () => renders };
+  return { hub, server, engine, bots, phases, lines, teardown, renders: () => renders };
 }
 
 async function waitFor(fn, ms = 20000, step = 20) {
@@ -47,6 +48,12 @@ for (const G of GAMES) {
       // every bot saw a results view
       await waitFor(() => s.bots.every((b) => b.client.view?.type === 'results'));
       assert.ok(s.renders() > 5);
+      // the announcer spoke: game intro, round lines, and the winner; never a half-built line
+      assert.ok(s.lines.length >= 4, `announcer lines: ${JSON.stringify(s.lines)}`);
+      assert.match(s.lines.find((l) => l.startsWith("Let's play")), new RegExp(G.meta.title));
+      assert.match(s.lines.at(-1), /winner|tie/i);
+      if (process.env.SHOW_LINES) console.log(s.lines.join("\n"));
+      for (const l of s.lines) assert.doesNotMatch(l, /undefined|null|NaN|\[object|_{2,}/, l);
     } finally { s.teardown(); }
   });
 }

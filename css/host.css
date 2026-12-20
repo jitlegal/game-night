@@ -179,3 +179,17 @@
 .cg-truth span { position: absolute; top: -1.4em; left: 50%; transform: translateX(-50%); font-weight: 800; color: var(--good); font-size: 0.8em; }
 .cg-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); transition: left 0.6s ease; }
 .cg-list { width: 90%; display: grid !important; grid-template-columns: repeat(2, 1fr); gap: 0.4em 1em !important; font-size: 0.8em; }
+
+/* settings modal: announcer + connection */
+.modal.settings { width: 58%; max-height: 94%; overflow-y: auto; gap: 0.6em; font-size: 0.8em; }
+.settings-section { display: flex; flex-direction: column; gap: 0.6em; padding: 0.9em 1em; border: 2px solid var(--line); border-radius: 16px; }
+.settings-section h3 { margin: 0; font-size: 1.05em; display: inline; }
+details.settings-section > summary { cursor: pointer; list-style-position: outside; }
+details.settings-section[open] > summary { margin-bottom: 0.4em; }
+details.settings-section > *:not(summary) { margin-top: 0.5em; }
+.segmented { display: flex; gap: 0.5em; flex-wrap: wrap; }
+.segmented .btn { flex: 1; }
+.settings-fields { display: flex; flex-direction: column; gap: 0.6em; }
+.field small.hint { color: var(--ink-dim); font-size: 0.75em; margin-top: 0.25em; }
+.status-line { color: var(--ink) !important; font-weight: 600; }
+.modal-actions.left { justify-content: flex-start; }

@@ -7,11 +7,25 @@ import { hostNow } from '../core/util.js';
 
 const FLUSH_MS = 33;
 
+const JOIN_LINES = [
+  (n) => `${n} is in the house!`,
+  (n) => `Welcome, ${n}!`,
+  (n) => `Look who just showed up. It's ${n}!`,
+  (n) => `${n} has entered the game.`,
+  (n) => `Make some noise for ${n}!`,
+];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+/** "A", "A and B", "A, B and C" */
+export function listNames(names) {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
 export class GameEngine {
-  constructor({ server, games, sfx = () => {}, onRender = () => {}, onChange = () => {}, timeScale = 1, now = hostNow }) {
+  constructor({ server, games, sfx = () => {}, announce = () => {}, onRender = () => {}, onChange = () => {}, timeScale = 1, now = hostNow }) {
     this.server = server;
     this.games = games;
     this.sfxFn = sfx;
+    this.announceFn = announce;
     this.onRender = onRender;
     this.onChange = onChange;
     this.timeScale = timeScale;
@@ -26,7 +40,7 @@ export class GameEngine {
     this._lastFlush = 0;
 
     server.onAction = (pid, action) => this.handleAction(pid, action);
-    server.on('player-join', (p) => { this.sfxFn('join'); this._safe(() => this.mod?.onPlayerJoin?.(p.id)); this.onChange(); this.invalidate(); });
+    server.on('player-join', (p) => { this.sfxFn('join'); if (this.phase === 'lobby') this.announce(pick(JOIN_LINES)(p.name)); this._safe(() => this.mod?.onPlayerJoin?.(p.id)); this.onChange(); this.invalidate(); });
     server.on('player-rejoin', (p) => { this.sfxFn('join'); this._safe(() => this.mod?.onPlayerRejoin?.(p.id)); this.invalidate(); });
     server.on('player-drop', (p) => { this.sfxFn('drop'); this._safe(() => this.mod?.onPlayerDrop?.(p.id)); this.invalidate(); });
     server.on('player-leave', (p) => { this._safe(() => this.mod?.onPlayerDrop?.(p.id)); this.onChange(); this.invalidate(); });
@@ -36,6 +50,8 @@ export class GameEngine {
   _safe(fn) { try { return fn(); } catch (err) { console.error('[engine] game module error', err); return undefined; } }
 
   sfx(name) { this.sfxFn(name); }
+
+  announce(text) { try { this.announceFn(text); } catch { /* never let speech break the game */ } }
 
   vipId() { return this.server.connected()[0]?.id || null; }
 
@@ -135,6 +151,7 @@ export class GameEngine {
     this.phase = 'game';
     this.mod = new G(this.makeCtx());
     this.sfx('start');
+    this.announce(`Let's play ${G.meta.title}! ${G.meta.tagline ? `${G.meta.tagline.replace(/[.!?]*$/, '')}.` : ''}`.trim());
     this._safe(() => this.mod.onStart());
     this.invalidate();
     return { ok: true };
@@ -151,6 +168,9 @@ export class GameEngine {
     this._disposeModule();
     this.phase = 'results';
     this.sfx('win');
+    const top = standings.filter((x) => x.score === standings[0]?.score && x.score > 0);
+    if (top.length === 1) this.announce(`And the winner of ${this.meta.title} is... ${top[0].name}! Take a bow.`);
+    else if (top.length > 1) this.announce(`It's a tie! ${listNames(top.map((x) => x.name))} share the crown.`);
     this.onChange();
     this.invalidate();
   }
@@ -212,6 +232,7 @@ export class GameEngine {
       clearTimers: () => engine._clearTimers(),
       update: (urgent) => (urgent ? engine.flush() : engine.invalidate()),
       sfx: (name) => engine.sfx(name),
+      announce: (text) => { if (alive) engine.announce(text); },
       end: () => { alive = false; engine.endGame(); },
     };
     return ctx;

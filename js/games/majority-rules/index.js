@@ -31,6 +31,7 @@ export default class MajorityRules extends GameModule {
     this.poll = this.polls[this.round - 1];
     this.answers = new Map(); // pid -> option index
     this.deltas = new Map();
+    this.say(`${this.mult > 1 ? 'Final round, double points!' : `Round ${this.round}.`} ${this.poll.q} Pick what everyone else will pick.`);
     this.setPhase('intro', T.intro, () => this.setPhase('answer', T.answer, () => this.reveal()));
   }
 
@@ -47,6 +48,10 @@ export default class MajorityRules extends GameModule {
     for (const [pid, i] of this.answers) if (this.winners.has(i)) this.deltas.set(pid, MAJORITY_PTS * this.mult);
     for (const [pid, n] of this.deltas) this.ctx.addPoints(pid, n);
     this.ctx.sfx('reveal');
+    const tops = [...this.winners].map((i) => this.poll.options[i]);
+    if (!tops.length) this.say('Nobody answered? Come on!');
+    else if (tops.length === 1) this.say(`The crowd has spoken: ${tops[0]}!`);
+    else this.say(`A split decision! ${tops.join(' and ')} tie for the top.`);
     this.setPhase('reveal', T.reveal, () => this.setPhase('scores', T.scores, () => this.nextRound()));
   }
 

@@ -7,7 +7,7 @@ import { h } from '../../core/vdom.js';
 import { shuffle } from '../../core/util.js';
 import { decodeDrawing, decodeStroke } from '../../core/strokes.js';
 import { GameModule } from '../../engine/game-module.js';
-import { BluffRound } from '../shared/bluff.js';
+import { BluffRound, revealLine } from '../shared/bluff.js';
 import { avatar, drawingCanvas, leaderboard, phaseTitle, progressRow, revealCard, timer } from '../../ui/components.js';
 import { DRAW_PROMPTS } from './prompts.js';
 
@@ -33,6 +33,7 @@ export default class DoodleDupes extends GameModule {
     const prompts = shuffle(DRAW_PROMPTS);
     this.artists.forEach((pid, i) => { this.prompt.set(pid, prompts[i]); this.preview.set(pid, []); this.version.set(pid, 0); });
     this.spare = prompts.slice(this.artists.length);
+    this.say('Check your phones for your secret prompt, and start drawing!');
     this.setPhase('intro', T.intro, () => this.setPhase('draw', T.draw, () => this.endDrawing()));
   }
 
@@ -58,6 +59,7 @@ export default class DoodleDupes extends GameModule {
     this.artist = this.queue[this.idx];
     this.bluff = new BluffRound({ truth: this.prompt.get(this.artist), houseLies: shuffle(this.spare).slice(0, 6), maxLength: 45 });
     this.result = null;
+    this.say(this.idx === 0 ? 'Masterpieces are in! What on earth is this one?' : 'Next drawing. What do you think it is?');
     this.setPhase('caption', T.caption, () => this.startVote());
   }
 
@@ -73,7 +75,9 @@ export default class DoodleDupes extends GameModule {
   }
 
   showStep() {
-    this.ctx.sfx(this.result.steps[this.step].truth ? 'reveal' : 'boo');
+    const s = this.result.steps[this.step];
+    this.ctx.sfx(s.truth ? 'reveal' : 'boo');
+    this.say(revealLine(s, (ids) => this.names(ids)));
     this.setPhase('reveal', T.reveal, () => {
       this.step++;
       if (this.step < this.result.steps.length) this.showStep();
