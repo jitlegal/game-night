@@ -1,0 +1,23 @@
+/** Majority Rules polls: no right answers, only popular ones. Family-friendly. */
+export const POLLS = [
+  { q: 'Best pizza topping?', options: ['Pepperoni', 'Mushrooms', 'Pineapple', 'Just cheese'] },
+  { q: 'Which pet would you rather have?', options: ['Dog', 'Cat', 'Parrot', 'Goldfish'] },
+  { q: 'Best superpower?', options: ['Flying', 'Invisibility', 'Teleporting', 'Reading minds'] },
+  { q: 'Breakfast for dinner?', options: ['Yes, always', 'Sometimes', 'Never', 'Dinner for breakfast instead'] },
+  { q: 'Best season of the year?', options: ['Spring', 'Summer', 'Autumn', 'Winter'] },
+  { q: 'Where would you rather vacation?', options: ['Beach', 'Mountains', 'Big city', 'Theme park'] },
+  { q: 'The correct way to eat a cookie?', options: ['Dunk it in milk', 'One big bite', 'Nibble the edges', 'Twist it apart'] },
+  { q: 'Which would you rather give up?', options: ['Music', 'Movies', 'Desserts', 'Your phone'] },
+  { q: 'Best way to spend a rainy day?', options: ['Movie marathon', 'Board games', 'Baking', 'Nap'] },
+  { q: 'Which animal would win a talent show?', options: ['Dancing bear', 'Singing parrot', 'Juggling seal', 'Comedian monkey'] },
+  { q: 'Best ice cream flavor?', options: ['Chocolate', 'Vanilla', 'Strawberry', 'Mint chip'] },
+  { q: 'Morning person or night owl?', options: ['Morning person', 'Night owl', 'Afternoon napper', 'All-day zombie'] },
+  { q: 'Which chore is the worst?', options: ['Dishes', 'Laundry', 'Vacuuming', 'Taking out trash'] },
+  { q: 'Best movie snack?', options: ['Popcorn', 'Candy', 'Nachos', 'Nothing, I watch the movie'] },
+  { q: 'If you could live in a fictional world, which kind?', options: ['Wizard school', 'Space adventure', 'Superhero city', 'Cartoon land'] },
+  { q: 'Hardest thing to do quietly?', options: ['Eating chips', 'Opening a snack wrapper', 'Sneezing', 'Laughing'] },
+  { q: 'Which would you rather be for a day?', options: ['A cat', 'A bird', 'A dolphin', 'A dragon'] },
+  { q: 'Best sandwich?', options: ['Grilled cheese', 'Peanut butter and jelly', 'Club', 'Ham and cheese'] },
+  { q: 'Most useful kitchen gadget?', options: ['Microwave', 'Toaster', 'Blender', 'Air fryer'] },
+  { q: 'Best board game night snack?', options: ['Pretzels', 'Pizza', 'Fruit', 'Cookies'] },
+];

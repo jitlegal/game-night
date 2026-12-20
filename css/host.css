@@ -44,7 +44,8 @@
 .player-slot { background: none; border: 0; padding: 0.4em; cursor: pointer; animation: pop-in 0.4s ease; }
 .player-slot.empty { display: grid; place-items: center; cursor: default; }
 .empty-face { width: 1.8em; height: 1.8em; font-size: 1.9em; border-radius: 50%; border: 3px dashed var(--line); display: grid; place-items: center; color: var(--line); }
-.game-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; }
+.game-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6em; font-size: 0.72em; }
+.game-card-tag { min-height: 2.4em; }
 .game-card {
   text-align: left; display: flex; flex-direction: column; gap: 0.2em; padding: 0.8em 1em; border-radius: 22px; cursor: pointer;
   border: 0; color: #1a1336; box-shadow: 0 0.35em 0 rgba(0,0,0,0.35); transition: transform 0.15s;
@@ -54,6 +55,8 @@
 .game-fakefacts { background: linear-gradient(135deg, #ffd60a, #ff9f1c); }
 .game-fastfingers { background: linear-gradient(135deg, #ff8fab, #ff4d6d); }
 .game-doodle { background: linear-gradient(135deg, #72efdd, #2ec4b6); }
+.game-majority { background: linear-gradient(135deg, #a5b4fc, #8338ec); }
+.game-closest { background: linear-gradient(135deg, #bef264, #06d6a0); }
 .game-card-icon { font-size: 2em; }
 .game-card-title { font-weight: 900; font-size: 1.35em; }
 .game-card-tag { font-size: 0.9em; }
@@ -157,3 +160,22 @@
 .modal.small { width: 32%; }
 .modal p { color: var(--ink-dim); line-height: 1.4; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 0.6em; }
+
+/* Majority Rules */
+.mr-bars { width: 85%; display: flex; flex-direction: column; gap: 0.6em; }
+.mr-row { display: grid; grid-template-columns: 12em 1fr auto; align-items: center; gap: 0.8em; background: var(--panel); border-radius: 16px; padding: 0.5em 0.9em; animation: slide-up 0.35s ease both; animation-delay: calc(var(--i) * 0.1s); }
+.mr-row.win { background: rgba(6, 214, 160, 0.25); outline: 0.15em solid var(--good); }
+.mr-label { font-weight: 800; font-size: 1.25em; }
+.mr-track { height: 1.2em; background: rgba(0, 0, 0, 0.25); border-radius: 999px; overflow: hidden; }
+.mr-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.8s ease; }
+.mr-row.win .mr-fill { background: var(--good); }
+.mr-voters { display: flex; gap: 0.25em; min-width: 6em; }
+
+/* Closest Guess */
+.cg-answer { font-size: 2.4em; font-weight: 900; color: var(--good); animation: pop-in 0.45s ease; }
+.cg-line { position: relative; width: 80%; height: 3.4em; margin-top: 0.6em; }
+.cg-axis { position: absolute; left: 0; right: 0; top: 50%; height: 0.25em; background: var(--line); border-radius: 999px; }
+.cg-truth { position: absolute; top: 0; bottom: 0; width: 0.3em; margin-left: -0.15em; background: var(--good); border-radius: 999px; }
+.cg-truth span { position: absolute; top: -1.4em; left: 50%; transform: translateX(-50%); font-weight: 800; color: var(--good); font-size: 0.8em; }
+.cg-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); transition: left 0.6s ease; }
+.cg-list { width: 90%; display: grid !important; grid-template-columns: repeat(2, 1fr); gap: 0.4em 1em !important; font-size: 0.8em; }

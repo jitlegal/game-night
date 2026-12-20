@@ -46,7 +46,7 @@ export function createWidgets(ctx) {
     return h('form.w-text', { key: `text-${v.id}`, onsubmit: (e) => { e.preventDefault(); submit(); } },
       v.title ? h('div.w-kicker', v.title) : null,
       h('p.w-prompt', v.prompt),
-      h('input.w-input', { type: 'text', maxlength: String(v.maxLength || 40), placeholder: v.placeholder || '', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send',
+      h('input.w-input', { type: 'text', inputmode: v.numeric ? 'decimal' : 'text', maxlength: String(v.maxLength || 40), placeholder: v.placeholder || '', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send',
         value: s.value || '', oninput: (e) => { s.value = e.target.value; } }),
       h('div.w-row',
         v.suggestions?.length ? h('button.btn.ghost', { type: 'button', onclick: () => { s.value = pick(v.suggestions); ctx.rerender(); } }, '🎲 Lie for me') : null,

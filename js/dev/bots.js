@@ -65,7 +65,7 @@ export class Bot {
     const c = this.client;
     switch (v.type) {
       case 'text':
-        this.once(`text:${v.id}`, randInt(1500, 5000), () => c.send({ type: 'submit', id: v.id, text: Math.random() < 0.5 && v.suggestions?.length ? pick(v.suggestions) : pick(BOT_LIES) }));
+        this.once(`text:${v.id}`, randInt(1500, 5000), () => c.send({ type: 'submit', id: v.id, text: v.numeric ? String(randInt(1, 2500)) : Math.random() < 0.5 && v.suggestions?.length ? pick(v.suggestions) : pick(BOT_LIES) }));
         break;
       case 'choices': {
         if (v.id.startsWith('shell:') && !this.autoVip) break;

@@ -102,6 +102,9 @@ class MyGame {
   - Codec: 1000×1000 grid → Ramer-Douglas-Peucker (ε 1.5) → varint/zigzag deltas → base64url.
   - Decoder limits: 600 strokes, 30k points, 200k characters.
 
+- **Majority Rules:** a poll with 4 options. Answer 20 s → bar reveal → scores. Everyone who picked a top option (ties count) gets 1000; the last of 5 rounds is ×2. Uses the `choices` widget only.
+- **Closest Guess:** a numeric question. Guess 30 s (the `text` widget with `numeric: true`, accepting inputs like "1,234", "3k" or "1.2 million") → number-line reveal → scores. Ranked by relative error (absolute error for years), with ties sharing a place: 1000 / 700 / 500 / 350, then 150, plus a 500 bonus for an exact answer. The last of 5 rounds is ×2.
+
 ## 6. Directory structure
 
 See the README's "Project layout" section.

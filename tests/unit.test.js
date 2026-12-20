@@ -118,3 +118,12 @@ test('deepEqual basics', () => {
   assert.ok(deepEqual({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] }));
   assert.ok(!deepEqual({ a: 1 }, { a: 1, b: undefined }));
 });
+
+import { parseGuess } from '../js/games/closest-guess/index.js';
+test('closest guess parses friendly numbers', () => {
+  assert.equal(parseGuess('1,234'), 1234);
+  assert.equal(parseGuess('3k'), 3000);
+  assert.equal(parseGuess('1.2 million'), 1200000);
+  assert.equal(parseGuess('42.195 km'), 42.195);
+  assert.ok(Number.isNaN(parseGuess('lots')));
+});
