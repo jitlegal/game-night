@@ -1,0 +1,198 @@
+/**
+ * Phone widgets. Each renders one view descriptor type from the Host. Games never ship phone code:
+ * they pick a widget and fill in its descriptor. Local (unsent) UI state lives in `local`, keyed by widget id.
+ */
+import { h } from '../core/vdom.js';
+import { pick } from '../core/util.js';
+import { PALETTE, WIDTHS, encodeDrawing, encodeStroke, simplify } from '../core/strokes.js';
+import { vibrate } from '../core/device.js';
+import { timer } from '../ui/components.js';
+import { DrawPad } from './draw-pad.js';
+
+const MAX_DRAWING_CHARS = 60000;
+
+export function createWidgets(ctx) {
+  // ctx: { send(action) -> Promise<{ok,error}>, sendQuiet(action), hostNow(), rerender(), toast(msg) }
+  const local = new Map();
+  const st = (id) => { if (!local.has(id)) local.set(id, {}); return local.get(id); };
+
+  async function act(id, action, { onFail } = {}) {
+    const s = st(id);
+    s.pending = true;
+    ctx.rerender();
+    const res = await ctx.send(action);
+    s.pending = false;
+    if (!res.ok) { ctx.toast(res.error || 'That did not go through'); onFail?.(); vibrate([80, 40, 80]); }
+    ctx.rerender();
+    return res;
+  }
+
+  /* ------------------------------------------------------------- wait */
+  const wait = (v) => h('div.w-wait', { key: `wait-${v.title}` },
+    v.emoji ? h('div.w-emoji', v.emoji) : null,
+    v.title ? h('h2', v.title) : null,
+    v.message ? h('p.w-message', v.message) : null,
+    v.sub ? h('p.w-sub', v.sub) : null,
+    v.deadline ? timer(v.deadline) : null);
+
+  /* ------------------------------------------------------------- text */
+  function text(v) {
+    const s = st(v.id);
+    const submit = () => {
+      const value = (s.value || '').trim();
+      if (!value) { ctx.toast('Type something first'); return; }
+      act(v.id, { type: 'submit', id: v.id, text: value });
+    };
+    return h('form.w-text', { key: `text-${v.id}`, onsubmit: (e) => { e.preventDefault(); submit(); } },
+      v.title ? h('div.w-kicker', v.title) : null,
+      h('p.w-prompt', v.prompt),
+      h('input.w-input', { type: 'text', maxlength: String(v.maxLength || 40), placeholder: v.placeholder || '', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send',
+        value: s.value || '', oninput: (e) => { s.value = e.target.value; } }),
+      h('div.w-row',
+        v.suggestions?.length ? h('button.btn.ghost', { type: 'button', onclick: () => { s.value = pick(v.suggestions); ctx.rerender(); } }, '🎲 Lie for me') : null,
+        h('button.btn.primary.grow', { type: 'submit', disabled: !!s.pending }, s.pending ? 'Sending…' : v.submitLabel || 'Submit')),
+      v.deadline ? timer(v.deadline) : null);
+  }
+
+  /* ---------------------------------------------------------- choices */
+  function choices(v) {
+    const s = st(v.id);
+    return h('div.w-choices', { key: `choices-${v.id}` },
+      v.title ? h('div.w-kicker', v.title) : null,
+      v.prompt ? h('p.w-prompt.small', v.prompt) : null,
+      h('div.w-options', v.options.map((o, i) =>
+        h(`button.w-option${s.chosen === o.id ? '.chosen' : ''}`, {
+          key: o.id, disabled: !!o.disabled || !!s.pending,
+          onclick: () => { s.chosen = o.id; vibrate(15); act(v.id, { type: 'choose', id: v.id, choice: o.id }, { onFail: () => { s.chosen = null; } }); },
+        },
+        h('span.w-option-letter', String.fromCharCode(65 + i)),
+        h('span.w-option-body', h('span.w-option-label', o.label), o.sub ? h('span.w-option-sub', o.sub) : null, o.note ? h('span.w-option-note', o.note) : null)))),
+      v.deadline ? timer(v.deadline) : null);
+  }
+
+  /* ------------------------------------------------------------- draw */
+  function submitDrawing(v) {
+    const s = st(v.id);
+    if (s.sent || !s.pad) return;
+    s.sent = true;
+    let strokes = s.pad.strokes;
+    let d = encodeDrawing(strokes);
+    for (let eps = 3; d.length > MAX_DRAWING_CHARS && eps < 40; eps *= 2) {
+      strokes = strokes.map((x) => ({ ...x, pts: simplify(x.pts, eps) }));
+      d = encodeDrawing(strokes);
+    }
+    act(v.id, { type: 'drawing', id: v.id, d }, { onFail: () => { s.sent = false; } });
+  }
+
+  function draw(v) {
+    const s = st(v.id);
+    s.view = v;
+    s.color = s.color ?? 0;
+    s.width = s.width ?? 1;
+    const pad = () => s.pad;
+    return h('div.w-draw', { key: `draw-${v.id}` },
+      h('div.w-kicker', v.title || 'Draw this:'),
+      h('p.w-prompt.draw-prompt', v.prompt),
+      h('div.w-canvas-wrap', h('canvas.w-canvas', { key: `pad-${v.id}`, hook: {
+        mount: (el) => {
+          s.pad = new DrawPad(el, {
+            storageKey: `gn-draw:${v.id}`,
+            onStroke: (stroke, i) => ctx.sendQuiet({ type: 'stroke', id: v.id, i, s: encodeStroke(stroke) }),
+            onUndo: (n) => ctx.sendQuiet({ type: 'undo', id: v.id, n }),
+          });
+          s.pad.color = s.color;
+          s.pad.width = s.width;
+          // resend restored strokes (after a reload) so the big screen preview catches up
+          s.pad.strokes.forEach((stroke, i) => ctx.sendQuiet({ type: 'stroke', id: v.id, i, s: encodeStroke(stroke) }));
+        },
+        unmount: () => { s.pad?.destroy(); },
+      } })),
+      h('div.w-palette', PALETTE.map((c, i) => h(`button.swatch${s.color === i ? '.on' : ''}`, {
+        key: `c${i}`, style: { '--sw': c }, 'aria-label': `color ${i + 1}`,
+        onclick: () => { s.color = i; if (pad()) pad().color = i; ctx.rerender(); },
+      }))),
+      h('div.w-row.tools',
+        WIDTHS.map((w, i) => h(`button.btn.tool${s.width === i ? '.on' : ''}`, { key: `w${i}`, onclick: () => { s.width = i; if (pad()) pad().width = i; ctx.rerender(); } },
+          h('span.brush-dot', { style: { '--d': `${6 + i * 7}px` } }))),
+        h('button.btn.tool', { onclick: () => pad()?.undo() }, '↶'),
+        h('button.btn.tool', { onclick: () => { if (confirm('Clear your drawing?')) pad()?.clear(); } }, '🗑')),
+      h('div.w-row',
+        h('button.btn.primary.grow', { disabled: !!s.pending || !!s.sent, onclick: () => submitDrawing(v) }, s.sent ? 'Sending…' : v.submitLabel || 'Done')),
+      v.deadline ? timer(v.deadline) : null);
+  }
+
+  /* -------------------------------------------------------------- tap */
+  function tap(v) {
+    const s = st(`${v.id}`);
+    if (v.mode === 'draw') {
+      const label = { steady: 'WAIT…', go: 'TAP!', done: v.result || 'Got it!', 'false-start': 'Too soon! 💥' }[v.state] || '';
+      const onDown = (e) => {
+        e.preventDefault();
+        if (s.tapped || (v.state !== 'steady' && v.state !== 'go')) return;
+        s.tapped = true;
+        vibrate(v.state === 'go' ? 20 : [100, 50, 100]);
+        ctx.sendQuiet({ type: 'tap', id: v.id, t: ctx.hostNow() });
+        ctx.rerender();
+      };
+      const state = s.tapped && v.state === 'go' ? 'done' : v.state;
+      return h('div.w-tap', { key: `tap-${v.id}` },
+        h('div.w-kicker', v.title),
+        h(`button.tap-pad.state-${state}`, { onpointerdown: onDown }, s.tapped && v.state === 'go' ? 'Sent!' : label),
+        h('p.w-sub', v.state === 'steady' ? 'Watch the TV. Tap on DRAW!' : ''));
+    }
+    // mash
+    if (v.state === 'mash' && !s.loop) {
+      s.count = s.count || 0;
+      let lastSent = -1;
+      s.loop = setInterval(() => {
+        if (s.count !== lastSent) { lastSent = s.count; ctx.sendQuiet({ type: 'mash', id: v.id, n: s.count }); }
+      }, 100);
+    }
+    if (v.state !== 'mash' && s.loop) {
+      clearInterval(s.loop);
+      s.loop = null;
+      ctx.sendQuiet({ type: 'mash', id: v.id, n: s.count || 0 });
+    }
+    const onDown = (e) => {
+      e.preventDefault();
+      if (v.state !== 'mash') return;
+      s.count = (s.count || 0) + 1;
+      vibrate(8);
+      ctx.rerender();
+    };
+    return h('div.w-tap', { key: `mash-${v.id}` },
+      h('div.w-kicker', v.title),
+      h(`button.tap-pad.mash.state-${v.state}`, { onpointerdown: onDown },
+        v.state === 'countdown' ? h('span', 'Get ready…') : v.state === 'mash' ? h('span.mash-count', String(s.count || 0)) : h('span', `${s.count || 0} taps`)),
+      v.state === 'countdown' ? timer(v.startsAt, { big: true }) : null,
+      v.state === 'mash' ? timer(v.endsAt) : null,
+      h('p.w-sub', v.state === 'mash' ? 'MASH! Use every finger!' : ''));
+  }
+
+  /* ---------------------------------------------------------- results */
+  function results(v) {
+    const s = st('results');
+    return h('div.w-results', { key: 'results' },
+      h('div.w-emoji', v.rank === 1 ? '🏆' : v.rank && v.rank <= 3 ? '🎖️' : '🎈'),
+      h('h2', v.title),
+      v.rank ? h('p.w-rank', `You placed #${v.rank} of ${v.total} with ${v.score} points`) : null,
+      h('ol.w-top', (v.top || []).map((p, i) => h('li', { key: String(i) }, `${p.avatar} ${p.name}`, h('strong', String(p.score))))),
+      v.actions ? h('div.w-options', v.actions.options.map((o) => h('button.w-option', { key: o.id, disabled: !!s.pending,
+        onclick: () => act('results', { type: 'choose', id: v.actions.id, choice: o.id }) }, h('span.w-option-label', o.label)))) : h('p.w-sub', v.message || ''));
+  }
+
+  const RENDERERS = { wait, text, choices, draw, tap, results };
+
+  return {
+    render(v) {
+      const fn = RENDERERS[v?.type] || wait;
+      return fn(v || { title: 'Look at the big screen' });
+    },
+    /** Called every 250 ms: auto-submit a drawing just before its deadline. */
+    tick(v) {
+      if (v?.type !== 'tap') for (const s of local.values()) if (s.loop) { clearInterval(s.loop); s.loop = null; }
+      if (v?.type === 'draw' && v.deadline && ctx.hostNow() > v.deadline - 600) submitDrawing(v);
+    },
+    reset() { for (const s of local.values()) if (s.loop) clearInterval(s.loop); local.clear(); },
+  };
+}

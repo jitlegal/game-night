@@ -1,0 +1,251 @@
+/** Host big screen: room setup, lobby with QR code, game stage, results, settings. */
+import { h, render } from '../core/vdom.js';
+import { makeRoomCode, sleep } from '../core/util.js';
+import { sfx } from '../core/audio.js';
+import { toggleFullscreen } from '../core/device.js';
+import { qrCanvas } from '../core/qr.js';
+import { joinUrl, loadTurnServers, runtimeConfig, saveTurnServers } from '../config.js';
+import { HostServer } from '../net/host-server.js';
+import { LocalHostTransport, MemoryHub, PeerHostTransport } from '../net/transport.js';
+import { GameEngine } from '../engine/engine.js';
+import { GAMES } from '../games/index.js';
+import { spawnBots } from '../dev/bots.js';
+import { avatar, leaderboard, startDeadlineTicker } from '../ui/components.js';
+
+const SESSION_KEY = 'gn-host';
+const cfg = runtimeConfig();
+const app = document.getElementById('app');
+
+const ui = { screen: 'start', status: '', error: null, signaling: 'ok', settings: false, kickId: null };
+let server = null;
+let engine = null;
+let room = null;
+let url = '';
+
+/* ------------------------------------------------------------ session */
+
+function loadSession() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    if (s && Date.now() - s.savedAt < 2 * 3600 * 1000 && s.transport === cfg.transport) return s;
+  } catch { /* ignore */ }
+  return null;
+}
+function saveSession() {
+  if (!server) return;
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ room, transport: cfg.transport, savedAt: Date.now(), players: server.snapshot() })); } catch { /* ignore */ }
+}
+
+/* -------------------------------------------------------------- start */
+
+async function openRoom() {
+  sfx.unlock();
+  ui.screen = 'opening';
+  ui.status = 'Creating your room…';
+  draw();
+
+  const saved = loadSession();
+  let code = saved?.room || makeRoomCode();
+  let transport;
+  for (let attempt = 0; ; attempt++) {
+    transport = cfg.transport === 'local' ? new LocalHostTransport() : new PeerHostTransport(cfg);
+    try {
+      await transport.open(code);
+      break;
+    } catch (err) {
+      if (err.code === 'ROOM_TAKEN' && saved?.room === code && attempt < 6) {
+        ui.status = `Reclaiming room ${code}… (${attempt + 1}/6)`;
+        draw();
+        await sleep(2500);
+        continue;
+      }
+      if (err.code === 'ROOM_TAKEN' && attempt < 12) { code = makeRoomCode(); continue; }
+      ui.screen = 'error';
+      ui.error = err;
+      draw();
+      return;
+    }
+  }
+
+  room = code;
+  url = joinUrl(room, cfg);
+  server = new HostServer({ room, maxPlayers: cfg.MAX_PLAYERS });
+  if (saved?.room === room) server.restore(saved.players);
+  server.attach(transport);
+  transport.onStatus = (s) => { ui.signaling = s; draw(); };
+
+  engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), onRender: draw, onChange: saveSession });
+  server.on('roster', saveSession);
+
+  if (cfg.bots) {
+    const hub = new MemoryHub({ latency: 20 });
+    server.attach(hub.hostTransport());
+    setTimeout(() => spawnBots(hub, room, cfg.bots), 300);
+  }
+
+  ui.screen = 'room';
+  saveSession();
+  startDeadlineTicker();
+  draw();
+}
+
+/* -------------------------------------------------------------- views */
+
+function topBar() {
+  const inGame = engine?.phase === 'game';
+  return h('header.topbar',
+    h('div.brand', h('span.brand-mark', '🎉'), h('span', 'Game Night')),
+    room ? h('div.room-chip', h('span.room-label', 'Join at'), h('span.room-url', url.replace(/^https?:\/\//, '').replace(/\?.*$/, '')), h('span.room-label', 'code'), h('strong.room-code', room)) : null,
+    h('div.topbar-actions',
+      ui.signaling !== 'ok' ? h('span.warn-chip', { title: 'Players already in are fine. New players cannot join until this clears.' }, '⚠ Lobby offline, reconnecting…') : null,
+      inGame ? h('button.btn.ghost', { onclick: () => { if (confirm('End this game and return to the lobby? No points are awarded.')) engine.toLobby(); } }, '⏏ End game') : null,
+      h('button.btn.icon', { title: 'Connection settings', onclick: () => { ui.settings = true; draw(); } }, '⚙'),
+      h('button.btn.icon', { title: sfx.muted ? 'Unmute' : 'Mute', onclick: () => { sfx.setMuted(!sfx.muted); draw(); } }, sfx.muted ? '🔇' : '🔊'),
+      h('button.btn.icon', { title: 'Full screen', onclick: () => toggleFullscreen() }, '⛶')));
+}
+
+function lobbyStage() {
+  const players = server.list();
+  const connected = server.connected();
+  const vip = engine.vipId();
+  const slots = Math.max(0, Math.min(cfg.MAX_PLAYERS, 8) - players.length);
+  return h('div.lobby', { key: 'lobby' },
+    h('section.join-card',
+      h('h2', 'Scan to join'),
+      qrCanvas(url, { px: 520 }),
+      h('div.join-code', room.split('').map((c, i) => h('span', { key: String(i) }, c))),
+      h('p.join-hint', 'or open ', h('strong', url.replace(/^https?:\/\//, '').replace(/\?.*$/, '')), ' and type the code')),
+    h('section.lobby-main',
+      h('div.lobby-head', h('h2', `Players (${connected.length}/${cfg.MAX_PLAYERS})`), vip ? h('p.hint', '👑 The VIP can also start a game from their phone') : null),
+      h('div.player-grid',
+        players.map((p) => h('button.player-slot', { key: p.id, title: 'Click to remove this player', onclick: () => { ui.kickId = p.id; draw(); } },
+          avatar(p, { size: 'md', badge: p.id === vip ? '👑' : null }))),
+        Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
+      h('h2.pick-title', 'Pick a game'),
+      h('div.game-cards', engine.gameAvailability().map((g) =>
+        h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => engine.startGame(g.id) },
+          h('div.game-card-icon', g.icon),
+          h('div.game-card-title', g.title),
+          h('div.game-card-tag', g.tagline),
+          h('div.game-card-note', g.ok ? `${g.minPlayers}–${g.maxPlayers} players` : g.note))))));
+}
+
+function resultsStage() {
+  const r = engine.results;
+  const [first, second, third] = r.standings;
+  const podium = (p, place) => p ? h(`div.podium-step.place-${place}`, { key: `pod-${place}` },
+    avatar(p, { size: 'md', badge: ['🥇', '🥈', '🥉'][place - 1] }), h('div.podium-score', String(p.score)), h('div.podium-block', String(place))) : null;
+  return h('div.results', { key: 'results' },
+    h('h1.results-title', `${r.title}: final scores`),
+    h('div.podium', podium(second, 2), podium(first, 1), podium(third, 3)),
+    h('div.results-side',
+      h('h2.section-title', 'Tonight so far'),
+      leaderboard(server.list().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score })).sort((a, b) => b.score - a.score), { max: 6 }),
+      h('div.results-actions',
+        h('button.btn.primary', { onclick: () => engine.startGame(r.gameId) }, '🔁 Play again'),
+        h('button.btn', { onclick: () => engine.toLobby() }, '🏠 Back to lobby'))));
+}
+
+function playerStrip() {
+  const vip = engine.vipId();
+  const players = server.list();
+  if (!players.length) return h('footer.player-strip', h('span.hint', 'Waiting for players…'));
+  return h('footer.player-strip', players.map((p) =>
+    h('div.strip-player', { key: p.id, style: { '--c': p.color } },
+      avatar(p, { size: 'xs', label: false, badge: p.id === vip ? '👑' : null }),
+      h('span.strip-name', p.name),
+      h('span.strip-score', String(p.score + (engine.phase === 'game' ? engine.gameScores.get(p.id) || 0 : 0))))));
+}
+
+/** Accepts either one TURN URL (comma-separate several) + username + credential, or pasted JSON
+ *  straight from Cloudflare's generate-ice-servers response ({"iceServers":[...]}). */
+function parseTurnForm(form) {
+  const raw = form.urls.trim();
+  if (!raw) return [];
+  if (raw.startsWith('{') || raw.startsWith('[')) {
+    try {
+      const j = JSON.parse(raw);
+      const list = Array.isArray(j) ? j : j.iceServers || [];
+      return list.filter((x) => x && x.urls && x.username);
+    } catch { alert('That JSON could not be read.'); return loadTurnServers(); }
+  }
+  return [{ urls: raw.split(',').map((u) => u.trim()).filter(Boolean), username: form.username.trim(), credential: form.credential }];
+}
+
+function settingsModal() {
+  if (!ui.turnForm) {
+    const current = loadTurnServers()[0] || {};
+    ui.turnForm = { urls: [].concat(current.urls || []).join(', '), username: current.username || '', credential: current.credential || '' };
+  }
+  const form = ui.turnForm;
+  const field = (label, k, type = 'text', ph = '') => h('label.field', h('span', label),
+    h('input', { type, placeholder: ph, value: form[k], oninput: (e) => { form[k] = e.target.value; } }));
+  return h('div.modal-backdrop', { onclick: (e) => { if (e.target === e.currentTarget) { ui.settings = false; draw(); } } },
+    h('div.modal',
+      h('h2', 'Connection settings'),
+      h('p', 'Phones connect straight to this screen. Some networks (hotels, offices, guest Wi-Fi) block that. A TURN relay fixes it: only this screen needs the details, phones need nothing. See the README for a free Cloudflare TURN setup.'),
+      field('TURN URL(s), or paste the JSON from Cloudflare', 'urls', 'text', 'turns:turn.cloudflare.com:443?transport=tcp'),
+      field('Username', 'username'),
+      field('Credential', 'credential', 'password'),
+      h('p.hint', 'Saved in this browser only. Reload this page to apply; players keep their seats.'),
+      h('div.modal-actions',
+        h('button.btn', { onclick: () => { saveTurnServers([]); ui.settings = false; ui.turnForm = null; draw(); } }, 'Clear'),
+        h('button.btn.primary', { onclick: () => {
+          saveTurnServers(parseTurnForm(form));
+          ui.settings = false;
+          ui.turnForm = null;
+          draw();
+        } }, 'Save'))));
+}
+
+function kickModal() {
+  const p = server?.players.get(ui.kickId);
+  if (!p) { ui.kickId = null; return null; }
+  return h('div.modal-backdrop', { onclick: (e) => { if (e.target === e.currentTarget) { ui.kickId = null; draw(); } } },
+    h('div.modal.small', h('h2', `Remove ${p.name}?`), h('p', 'They can rejoin as a new player, with a score of zero.'),
+      h('div.modal-actions',
+        h('button.btn', { onclick: () => { ui.kickId = null; draw(); } }, 'Cancel'),
+        h('button.btn.danger', { onclick: () => { server.kick(p.id); ui.kickId = null; draw(); } }, 'Remove'))));
+}
+
+function startScreen() {
+  return h('div.start-screen',
+    h('div.start-logo', '🎉'),
+    h('h1', 'Game Night'),
+    h('p', 'Party games on the big screen. Phones are the controllers.'),
+    ui.screen === 'opening'
+      ? h('div.start-status', h('div.spinner'), h('span', ui.status))
+      : h('button.btn.primary.huge', { onclick: openRoom, autofocus: true }, 'Start a room'),
+    cfg.transport === 'local' ? h('p.hint', 'Same-browser mode: open the join page in other tabs of this browser.') : null);
+}
+
+function errorScreen() {
+  const e = ui.error || {};
+  const why = {
+    SIGNALING_FAILED: "Couldn't reach the matchmaking server, so phones can't find this room. Check the internet connection and try again. If it keeps failing, the free PeerJS broker may be down; see the README for running your own.",
+    UNSUPPORTED: 'This browser does not support WebRTC. Try a recent Chrome, Edge, Firefox or Safari.',
+  }[e.code] || e.message || 'Something went wrong.';
+  return h('div.start-screen', h('div.start-logo', '😵'), h('h1', 'Could not open a room'), h('p', why),
+    h('button.btn.primary.huge', { onclick: openRoom }, 'Try again'));
+}
+
+function draw() {
+  let content;
+  if (ui.screen !== 'room') content = h('div.host.pre', ui.screen === 'error' ? errorScreen() : startScreen(), ui.settings ? settingsModal() : null);
+  else {
+    let stage;
+    if (engine.phase === 'lobby') stage = lobbyStage();
+    else if (engine.phase === 'results') stage = resultsStage();
+    else stage = engine.hostView() || h('div', 'Loading…');
+    content = h('div.host',
+      topBar(),
+      h('main.stage', { key: `stage-${engine.phase}` }, stage),
+      playerStrip(),
+      ui.settings ? settingsModal() : null,
+      ui.kickId ? kickModal() : null);
+  }
+  render(app, h('div.letterbox', content));
+}
+
+window.addEventListener('beforeunload', saveSession);
+draw();

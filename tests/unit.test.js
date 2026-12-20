@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { diff, applyPatch, deepEqual, MSG, PROTOCOL_VERSION } from '../js/net/protocol.js';
+import { encodeDrawing, decodeDrawing, encodeStroke, decodeStroke, simplify, LIMITS } from '../js/core/strokes.js';
+import { BluffRound, matchesTruth, norm } from '../js/games/shared/bluff.js';
+import { cleanText, cleanRoomCode, makeRoomCode, ROOM_ALPHABET } from '../js/core/util.js';
+import { HostServer } from '../js/net/host-server.js';
+import { MemoryHub } from '../js/net/transport.js';
+import { sleep } from '../js/core/util.js';
+
+test('diff/patch round-trips nested views', () => {
+  const cases = [
+    [{ a: 1, b: { c: 2, d: [1, 2] } }, { a: 1, b: { c: 3, d: [1, 2, 3] }, e: 'x' }],
+    [{ type: 'wait', title: 'x', me: { score: 1 } }, { type: 'text', id: 't', me: { score: 1 } }],
+    [{ a: { b: { c: 1 } } }, { a: {} }],
+    [null, { a: 1 }],
+  ];
+  for (const [a, b] of cases) assert.deepEqual(applyPatch(a, diff(a, b)), b);
+  assert.deepEqual(diff({ a: 1 }, { a: 1 }), []);
+});
+
+test('applyPatch ignores prototype pollution paths', () => {
+  const out = applyPatch({}, [[['__proto__', 'polluted'], true]]);
+  assert.equal({}.polluted, undefined);
+  assert.deepEqual(out, {});
+});
+
+test('stroke codec round-trips and stays compact', () => {
+  const strokes = [{ c: 2, w: 1, pts: [10, 20, 15, 25, 900, 990, 1000, 0] }, { c: 0, w: 2, pts: [500, 500] }];
+  assert.deepEqual(decodeDrawing(encodeDrawing(strokes)), strokes);
+  const long = { c: 1, w: 0, pts: Array.from({ length: 400 }, (_, i) => (i % 2 ? 500 + Math.round(Math.sin(i / 10) * 100) : i)) };
+  const enc = encodeStroke(long);
+  assert.ok(enc.length < 1000, `encoded ${enc.length} chars`);
+  assert.deepEqual(decodeStroke(enc), long);
+});
+
+test('stroke decoder rejects malformed and oversized input', () => {
+  assert.throws(() => decodeDrawing('!!!'));
+  assert.throws(() => decodeDrawing('x'.repeat(LIMITS.maxChars + 1)));
+  assert.throws(() => decodeStroke(encodeStroke({ c: 0, w: 0, pts: [1, 1] }).slice(0, 2)));
+  const bad = encodeStroke({ c: 0, w: 0, pts: [1, 1] });
+  assert.throws(() => decodeDrawing(Array(LIMITS.maxStrokes + 1).fill(bad).join('.')));
+});
+
+test('simplify keeps the shape and drops collinear points', () => {
+  const line = [];
+  for (let i = 0; i <= 100; i++) line.push(i * 5, 100);
+  assert.deepEqual(simplify(line, 1.5), [0, 100, 500, 100]);
+});
+
+test('bluff: truth detection, merging, voting rules, scoring', () => {
+  assert.equal(norm('The  Laser-Pointer!'), 'laser pointer');
+  assert.ok(matchesTruth('a lazer pointer', ['laser pointer']));
+  assert.ok(!matchesTruth('toaster', ['laser pointer']));
+  const r = new BluffRound({ truth: 'laser pointer', houseLies: ['toaster', 'stapler', 'game boy'] });
+  assert.equal(r.addLie('p1', 'Laser pointer').ok, false);
+  assert.ok(r.addLie('p1', 'a toaster').ok);
+  assert.ok(r.addLie('p2', 'Toaster').ok);
+  assert.ok(r.addLie('p3', 'rubber duck').ok);
+  assert.equal(r.addLie('p3', 'again').ok, false);
+  const opts = r.buildOptions();
+  assert.equal(opts.filter((o) => norm(o.text) === 'toaster').length, 1, 'duplicate lies merged');
+  assert.ok(opts.length >= 4);
+  const toaster = opts.find((o) => norm(o.text) === 'toaster');
+  const truth = opts.find((o) => o.truth);
+  assert.deepEqual(toaster.authors.sort(), ['p1', 'p2']);
+  assert.equal(r.vote('p1', toaster.id).ok, false, 'no voting for own lie');
+  assert.ok(r.vote('p3', toaster.id).ok);
+  assert.ok(r.vote('p1', truth.id).ok);
+  assert.ok(r.vote('p2', truth.id).ok);
+  const { deltas, steps } = r.score({ truthPts: 1000, foolPts: 500 });
+  assert.equal(deltas.get('p1'), 1500);
+  assert.equal(deltas.get('p2'), 1500);
+  assert.equal(deltas.get('p3') || 0, 0);
+  assert.equal(steps.at(-1).truth, true);
+});
+
+test('text cleaning and room codes', () => {
+  assert.equal(cleanText('  hi\u0000 \n there\u202e  ', 40), 'hi there');
+  assert.equal(cleanText('x'.repeat(50), 12).length, 12);
+  for (let i = 0; i < 50; i++) assert.match(makeRoomCode(), new RegExp(`^[${ROOM_ALPHABET}]{4}$`));
+  assert.equal(cleanRoomCode('ab c-d1fgh'), 'BCDF');
+});
+
+test('host rejects bad versions, full rooms, and rate-limits floods', async () => {
+  const hub = new MemoryHub({ latency: 1 });
+  const server = new HostServer({ room: 'TEST', maxPlayers: 1, heartbeatMs: 10000 });
+  server.attach(hub.hostTransport());
+  let actions = 0;
+  server.onAction = () => { actions++; return { ok: true }; };
+  const t = hub.clientTransport();
+  const msgs = (conn) => { const out = []; conn.onMessage((m) => out.push(m)); return out; };
+
+  const c0 = await t.connect(); const m0 = msgs(c0);
+  c0.send({ t: MSG.HELLO, v: 999, name: 'x' });
+  await sleep(20);
+  assert.equal(m0[0].t, MSG.REJECT); assert.equal(m0[0].reason, 'version');
+
+  const c1 = await t.connect(); const m1 = msgs(c1);
+  c1.send({ t: MSG.HELLO, v: PROTOCOL_VERSION, name: '<b>Al</b>', avatar: 'not-an-emoji', color: 'red' });
+  await sleep(20);
+  assert.equal(m1[0].t, MSG.WELCOME);
+  assert.equal(m1[0].you.name, '<b>Al</b>', 'text kept as text (rendered via text nodes)');
+  assert.notEqual(m1[0].you.color, 'red');
+
+  const c2 = await t.connect(); const m2 = msgs(c2);
+  c2.send({ t: MSG.HELLO, v: PROTOCOL_VERSION, name: 'Bo' });
+  await sleep(20);
+  assert.equal(m2[0].reason, 'full');
+
+  for (let i = 0; i < 300; i++) c1.send({ t: MSG.PLAYER_ACTION, a: { type: 'x' } });
+  await sleep(50);
+  assert.ok(actions <= 70 && actions >= 55, `rate limited to burst: ${actions}`);
+  server.destroy();
+});
+
+test('deepEqual basics', () => {
+  assert.ok(deepEqual({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] }));
+  assert.ok(!deepEqual({ a: 1 }, { a: 1, b: undefined }));
+});

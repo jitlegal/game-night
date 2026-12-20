@@ -1,0 +1,43 @@
+/**
+ * Fake Facts prompt bank. Each prompt is a true, surprising fact with a blank.
+ * a: the truth, alt: other accepted spellings, decoys: house lies (also used for "Lie for me").
+ * Family-friendly by design. Add your own: keep facts verifiable and decoys plausible.
+ */
+export const PROMPTS = [
+  { q: 'In 1923, jockey Frank Hayes won a horse race in New York despite being _____ at the time.', a: 'dead', alt: ['deceased'], decoys: ['asleep', 'blindfolded', 'riding backwards'] },
+  { q: 'A group of flamingos is called a _____.', a: 'flamboyance', decoys: ['pinkening', 'parade', 'blush'] },
+  { q: "Scotland's official national animal is the _____.", a: 'unicorn', decoys: ['Loch Ness monster', 'haggis', 'golden eagle'] },
+  { q: 'Before it was called Google, the search engine was nicknamed _____.', a: 'BackRub', alt: ['back rub'], decoys: ['Searchy', 'WebCrawler 2', 'Larry Finder'] },
+  { q: 'Wombats are famous for producing poop shaped like _____.', a: 'cubes', alt: ['cube', 'cubes'], decoys: ['stars', 'spirals', 'pyramids'] },
+  { q: 'The inventor of the Pringles can had some of his ashes buried in _____.', a: 'a Pringles can', alt: ['pringles can', 'pringles tube'], decoys: ['a lava lamp', 'a cereal box', 'a snow globe'] },
+  { q: 'An octopus has _____ hearts.', a: 'three', alt: ['3'], decoys: ['two', 'nine', 'eight'] },
+  { q: 'The shortest war in recorded history, between Britain and Zanzibar in 1896, lasted about _____.', a: '38 minutes', alt: ['thirty eight minutes', '40 minutes'], decoys: ['three hours', '11 minutes', 'two days'] },
+  { q: 'In Switzerland it is illegal to own just one _____, because they get lonely.', a: 'guinea pig', alt: ['guinea pigs'], decoys: ['hamster', 'tortoise', 'iguana'] },
+  { q: 'Cleopatra lived closer in time to the Moon landing than to the building of the _____.', a: 'Great Pyramid', alt: ['great pyramid of giza', 'pyramids', 'pyramid'], decoys: ['Parthenon', 'Colosseum', 'first Olympics'] },
+  { q: 'Honey found in ancient Egyptian tombs, thousands of years old, was still _____.', a: 'edible', alt: ['safe to eat', 'eatable'], decoys: ['glowing', 'liquid', 'warm'] },
+  { q: "The dot over a lowercase 'i' or 'j' is called a _____.", a: 'tittle', decoys: ['jot', 'speck', 'dimple'] },
+  { q: 'The first item ever sold on eBay was a broken _____.', a: 'laser pointer', decoys: ['toaster', 'Game Boy', 'stapler'] },
+  { q: 'The purple dye worn by Roman emperors was made from _____.', a: 'sea snails', alt: ['snails', 'murex snails'], decoys: ['beetles', 'crushed grapes', 'octopus ink'] },
+  { q: 'U.S. President _____ is an honoree in the National Wrestling Hall of Fame.', a: 'Abraham Lincoln', alt: ['lincoln', 'abe lincoln'], decoys: ['Calvin Coolidge', 'Theodore Roosevelt', 'Herbert Hoover'] },
+  { q: "Twitter's original bird logo had a name: _____.", a: 'Larry', alt: ['larry the bird'], decoys: ['Tweety', 'Chirpy', 'Jack'] },
+  { q: 'In the 1830s, ketchup was sold in America as a _____.', a: 'medicine', alt: ['cure', 'remedy'], decoys: ['hair dye', 'paint', 'perfume'] },
+  { q: 'Before alarm clocks, people in Britain paid a _____ to tap on their windows in the morning.', a: 'knocker-upper', alt: ['knocker upper', 'knocker uppers'], decoys: ['window warden', 'rooster man', 'dawn caller'] },
+  { q: 'The plastic tip at the end of a shoelace is called an _____.', a: 'aglet', decoys: ['eyelet', 'lacelock', 'endcap'] },
+  { q: 'In 1807, Napoleon was attacked by a horde of _____ during a hunting party.', a: 'rabbits', alt: ['bunnies', 'rabbit'], decoys: ['geese', 'bees', 'wild boars'] },
+  { q: "The 'Q' in Q-tips stands for _____.", a: 'quality', decoys: ['quick', 'queen', 'quiet'] },
+  { q: 'The fear of long words has a very long name: _____.', a: 'hippopotomonstrosesquippedaliophobia', decoys: ['lexiphobia', 'dictionaryphobia', 'verbosaphobia'] },
+  { q: 'Peanuts are not actually nuts. They are _____.', a: 'legumes', alt: ['legume', 'beans', 'a bean'], decoys: ['berries', 'roots', 'seeds of a palm'] },
+  { q: "A blue whale's tongue can weigh as much as an _____.", a: 'elephant', alt: ['an elephant'], decoys: ['airplane', 'ice cream truck', 'adult walrus'] },
+  { q: 'A pineapple plant takes about _____ to grow a single pineapple.', a: 'two years', alt: ['2 years', '18 months', 'two years'], decoys: ['six months', 'five years', 'three weeks'] },
+  { q: 'Bluetooth is named after a 10th-century king of _____.', a: 'Denmark', alt: ['danish king', 'denmark and norway'], decoys: ['Sweden', 'Iceland', 'Finland'] },
+  { q: 'Play-Doh was originally sold as _____.', a: 'wallpaper cleaner', alt: ['a wallpaper cleaner'], decoys: ['window putty', 'denture glue', 'bread dough'] },
+  { q: 'Bubble Wrap was first invented to be used as _____.', a: 'wallpaper', alt: ['textured wallpaper'], decoys: ['a mattress', 'insulation for igloos', 'a raincoat'] },
+  { q: "A shrimp's heart is located in its _____.", a: 'head', decoys: ['tail', 'legs', 'eyes'] },
+  { q: 'Aoshima, a tiny island in Japan, is famous for having far more _____ than people.', a: 'cats', alt: ['cat'], decoys: ['vending machines', 'deer', 'bicycles'] },
+  { q: "In medieval England, a 'butt' was a unit used to measure _____.", a: 'wine', alt: ['barrels of wine', 'ale'], decoys: ['rope', 'cheese', 'firewood'] },
+  { q: 'Before becoming a movie star, Harrison Ford worked as a _____.', a: 'carpenter', decoys: ['lifeguard', 'dentist', 'magician'] },
+  { q: 'Sea otters hold _____ while they sleep so they do not drift apart.', a: 'hands', alt: ['paws', 'each others hands', 'hands with each other'], decoys: ['seaweed', 'their breath', 'pebbles'] },
+  { q: 'The Eiffel Tower can grow about 15 centimeters taller in summer because of _____.', a: 'heat', alt: ['thermal expansion', 'heat expansion', 'the heat'], decoys: ['tourists', 'rust', 'pigeons'] },
+  { q: 'A day on Venus lasts _____ than a whole year on Venus.', a: 'longer', decoys: ['three times hotter', 'exactly the same', 'shorter'] },
+  { q: 'The record for the longest bout of hiccups is _____.', a: '68 years', alt: ['sixty eight years'], decoys: ['11 years', '3 months', '40 days'] },
+];

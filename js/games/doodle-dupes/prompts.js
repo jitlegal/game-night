@@ -1,0 +1,23 @@
+/** Doodle Dupes drawing prompts: silly, drawable, family-friendly. Unused ones double as decoy titles. */
+export const DRAW_PROMPTS = [
+  'a cat running a bank', 'a nervous volcano', 'a snowman on vacation', 'a shark at the dentist',
+  'the world\'s worst superhero', 'a haunted toaster', 'a dog\'s first day at work', 'a very confident potato',
+  'a robot learning to dance', 'a giraffe in a tiny car', 'the last slice of pizza', 'a wizard stuck in traffic',
+  'a penguin job interview', 'an alien at a yard sale', 'a sandwich with a secret', 'the moon getting a haircut',
+  'a cowboy riding a snail', 'an octopus doing taxes', 'a broken time machine', 'a cactus giving hugs',
+  'a ghost afraid of the dark', 'a dinosaur birthday party', 'a hamster gym', 'a very fancy worm',
+  'a sleepy dragon', 'a duck in disguise', 'a sad balloon', 'a pirate grocery list',
+  'a tree checking its phone', 'a grumpy cloud', 'a banana bodyguard', 'a knight afraid of horses',
+  'the world\'s smallest elephant', 'a mermaid at the laundromat', 'a frog wedding', 'a vampire at the beach',
+  'a raccoon chef', 'a bored lighthouse', 'a spoon in love with a fork', 'a cheese tornado',
+  'a turtle racing car', 'a skeleton playing the drums', 'a sneaky sock thief', 'a lion getting a manicure',
+  'a broccoli superhero', 'an owl teaching math', 'a dancing traffic cone', 'a jellyfish in a top hat',
+  'a bear stuck in a phone booth', 'a mountain with a headache', 'a pig on a pogo stick', 'a pancake surfing',
+  'a sheep counting people', 'a king made of jelly', 'a camel in the snow', 'a monster under the sink',
+  'a rocket powered bicycle', 'a picnic for ants', 'a snail delivery service', 'a crab DJ',
+  'a cloud raining spaghetti', 'a magic shopping cart', 'a parrot lawyer', 'a squirrel bank robbery',
+  'a lazy tornado', 'an angry teapot', 'a mouse riding a cat', 'a fish out of water',
+  'a sunflower at a disco', 'a polite zombie', 'a hedgehog balloon artist', 'a carrot in witness protection',
+  'a hippo ballerina', 'a submarine in a bathtub', 'a goat on a skateboard', 'the tooth fairy on strike',
+  'a lost astronaut asking for directions', 'a chicken crossing a very busy road', 'a cupcake with sunglasses', 'a whale stuck in a phone',
+];

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Game Night</title>
+  <script>
+    // Static hosts without directory redirects: send /join and /host links to the right page.
+    (function () {
+      var p = location.pathname, m = p.match(/^(.*?)\/(join|host)(\/|$|\?)/);
+      if (m) location.replace(m[1] + '/' + m[2] + '/' + location.search);
+      else location.replace(p.replace(/\/[^/]*$/, '/') + location.search);
+    })();
+  </script>
+</head>
+<body></body>
+</html>

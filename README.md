@@ -1,0 +1,167 @@
+# Game Night
+
+Couch party games in the browser. Open the **Host** on a TV or laptop, scan the QR code with your phone, and play. Phones connect **directly to the TV over WebRTC**. There is no game server: the whole app is static files.
+
+![Lobby with QR code](docs/screenshots/lobby.png)
+
+**Games included**
+
+| Game | Players | What happens |
+| --- | --- | --- |
+| 🤥 **Fake Facts** | 2–10 | A true fact with a blank. Everyone writes a believable lie, then tries to spot the truth. 3 rounds; the last one is worth double. |
+| ⚡ **Fast Fingers** | 1–10 | Reflex rounds. Tap the instant the TV says DRAW! (watch out for fake-outs), and button-mash races with a live rocket race on screen. |
+| 🎨 **Doodle Dupes** | 2–10 | Everyone secretly draws a silly prompt on their phone. For each drawing, the others invent fake titles and everyone votes for the real one. |
+
+| Fake Facts reveal | Doodle Dupes live previews | Phone controller |
+| --- | --- | --- |
+| ![](docs/screenshots/fake-facts-reveal.png) | ![](docs/screenshots/doodle-live-previews.png) | ![](docs/screenshots/phone-draw.png) |
+
+---
+
+## Quick start
+
+No install and no build step are needed. Serve the folder with any static file server:
+
+```bash
+cd game-night
+npx serve .            # or: python3 -m http.server 8080
+```
+
+1. Open `http://localhost:3000/host/` (or whatever port your server uses) on the big screen and click **Start a room**.
+2. Scan the QR code with a phone, or open `/join/` and type the 4-letter code.
+3. The first player to join is the **VIP 👑** and can start games from their phone. The host screen can start them too.
+
+> Phones on your Wi-Fi can reach a laptop dev server at `http://<laptop-ip>:<port>/join/`. Some phone features, such as keeping the screen awake, only work over **HTTPS**. Deploy (below) for the full experience.
+
+### Try it alone
+
+| URL | What it does |
+| --- | --- |
+| `/host/?bots=3` | Adds 3 simulated players that play every game, so you can watch a full game solo. |
+| `/host/?transport=local` | Same-browser mode with no network. Open `/join/?transport=local` in other tabs of the **same browser** to play. |
+
+---
+
+## Deploy (free)
+
+The whole folder is the site. Nothing to build.
+
+- **GitHub Pages:** push this folder to a repository, then go to *Settings → Pages → Deploy from a branch → `main` / root*. Your games are then at `https://<you>.github.io/<repo>/`. A project subpath works, because every path is relative.
+- **Cloudflare Pages / Netlify:** create a project from the repo, leave the build command empty, and set the output directory to `/`. Or drag and drop the folder in the Netlify dashboard.
+- **Vercel:** `vercel deploy` from this folder, with no framework preset.
+
+`404.html` sends stray `/join` or `/host` links to the right page on hosts that don't add trailing slashes.
+
+---
+
+## How it works
+
+```
+Phone (controller) ──WebRTC data channel──► Host (TV)  ◄── the only source of truth
+        │                                        │
+        └──────── PeerJS broker: handshake only ─┘
+```
+
+- **Signaling:** the Host claims the PeerJS ID `gamenight-v1-<ROOM>` on the free [PeerJS cloud broker](https://peerjs.com/server/cloud). Phones use the broker once, to find the Host, then disconnect from it. All gameplay flows peer to peer.
+- **Authoritative Host:** phones send intents (`PLAYER_ACTION`). The Host validates every input, runs the game, and sends each phone **only its own view** as a small JSON diff (`HOST_STATE_SYNC`).
+- **Dumb controllers:** phones render generic widgets (`wait`, `text`, `choices`, `draw`, `tap`, `results`) from view descriptors. Adding a game needs **no phone code**.
+- **Resilience:** a ping/pong heartbeat runs every 2 s and a player who goes quiet for 7 s is marked dropped. Session tokens live in `localStorage`, so a phone that locks, backgrounds or refreshes rejoins automatically with its score. If the Host reloads, it reclaims the same room code.
+- **Fair reflexes:** phones keep an NTP-style clock offset to the Host. Fast Fingers taps carry a Host-clock timestamp, which the Host clamps to the player's measured latency, so a phone can't pre-date a tap.
+
+The full design is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). The detailed spec is the linked "Game Night technical spec" doc.
+
+---
+
+## When phones can't connect (strict NAT and firewalls)
+
+Most home Wi-Fi works out of the box. Hotel, office, school and guest networks often block device-to-device traffic. Phones then show *"Found the room, but couldn't connect to the TV"* with tips. Fixes, easiest first:
+
+1. Put the phone on the **same Wi-Fi** as the TV, or turn Wi-Fi off and use **mobile data**.
+2. Add a **TURN relay**. Only the Host needs it; phones need nothing. Traffic stays end-to-end encrypted (DTLS).
+   - Cloudflare's TURN service includes 1,000 GB/month free. Create a TURN key in the Cloudflare dashboard (*Realtime → TURN*), then mint short-lived credentials:
+     ```bash
+     curl https://rtc.live.cloudflare.com/v1/turn/keys/$TURN_KEY_ID/credentials/generate-ice-servers \
+       --header "Authorization: Bearer $TURN_KEY_API_TOKEN" \
+       --header "Content-Type: application/json" --data '{"ttl": 86400}'
+     ```
+   - On the Host, open **⚙ Connection settings**, paste the **entire JSON response** into the URL box, click Save, and reload the Host page. Players keep their seats.
+   - Credentials expire (24 hours with the TTL above, 48 hours at most). Repeat this before game night. **Never put the API token in the site**: it would be public.
+   - Alternatively, run your own [coturn](https://github.com/coturn/coturn) and enter its URL, username and password, or hard-code it in `CONFIG.TURN_SERVERS` in `js/config.js`.
+3. **Self-host the broker** if the public one is down: run a PeerServer (`npx peer --port 9000`) and open the Host with `?peerHost=your.host&peerPort=9000&peerSecure=1`. The QR code carries these settings to phones automatically. Or set `CONFIG.PEER_SERVER` permanently.
+
+Change `CONFIG.PEER_PREFIX` in `js/config.js` for your own deployment, so your room IDs never collide with other copies of this project on the shared broker.
+
+---
+
+## Add a game
+
+1. Create `js/games/my-game/index.js`:
+
+```js
+import { h } from '../../core/vdom.js';
+import { GameModule } from '../../engine/game-module.js';
+
+export default class MyGame extends GameModule {
+  static meta = { id: 'mygame', title: 'My Game', tagline: 'One line pitch', icon: '🎲', minPlayers: 2, maxPlayers: 10 };
+
+  onStart() { this.taps = new Map(); this.setPhase('play', 20000, () => this.ctx.end()); }
+
+  onPlayerInput(playerId, action) {
+    if (action.type !== 'choose' || action.id !== 'pick') return { ok: false, error: 'Not now' };
+    this.taps.set(playerId, action.choice);
+    this.ctx.addPoints(playerId, 100);
+    return { ok: true };
+  }
+
+  getHostView() { return h('div.phase-title', h('h1', `${this.taps.size} answers`)); }
+
+  getControllerView(playerId) {
+    if (this.taps.has(playerId)) return { type: 'wait', emoji: '✅', title: 'Got it!' };
+    return { type: 'choices', id: 'pick', prompt: 'Cats or dogs?', deadline: this.deadline,
+      options: [{ id: 'cats', label: '🐱 Cats' }, { id: 'dogs', label: '🐶 Dogs' }] };
+  }
+}
+```
+
+2. Register it in `js/games/index.js`. That's it: the lobby card, VIP picker, scoring and podium come from the shell.
+
+The `ctx` API: `players()`, `activePlayers()`, `player(id)`, `addPoints(id, n)`, `gameScores()`, `setTimeout(fn, ms)`, `clearTimers()`, `now()`, `rtt(id)`, `update(urgent?)`, `sfx(name)` and `end()`. Widget descriptor fields are documented in `js/controller/widgets.js`.
+
+---
+
+## Project layout
+
+```
+index.html            landing page + role router (phones see Join first, big screens see Host)
+host/index.html       big screen
+join/index.html       phone controller
+404.html              fallback redirect for /join and /host
+css/                  base, host (16:9 stage), controller (portrait)
+vendor/               PeerJS 1.5.5 and qrcode-generator 1.4.4 (MIT), vendored so game night never depends on a CDN
+js/config.js          broker, ICE/TURN, timings, URL overrides
+js/core/              vdom, utilities, Web Audio sfx, wake lock + haptics, stroke codec, QR
+js/net/               protocol (types, diff/patch), transports, HostServer, ControllerClient
+js/engine/            GameEngine shell + GameModule interface
+js/ui/components.js   shared Host-side view pieces (avatars, timers, leaderboards, drawings)
+js/host/main.js       Host app
+js/controller/        phone app, widgets, draw pad
+js/games/             fake-facts, fast-fingers, doodle-dupes, shared/bluff.js
+js/dev/bots.js        simulated players
+tests/                node:test unit + whole-game simulation tests
+```
+
+## Tests
+
+```bash
+npm test      # node --test, no dependencies. Unit tests plus full simulated games of all three titles.
+```
+
+The simulations run the real Host, engine and games against bot phones over an in-memory network. They check full playthroughs, token reconnects, heartbeat drops, clock sync, rate limiting and the anti-cheat clamps.
+
+## Browser support
+
+Recent Chrome, Edge, Firefox and Safari, on iOS 15+ and Android. `navigator.vibrate` isn't available on iOS, so haptics silently do nothing there. The screen wake lock needs HTTPS.
+
+## License
+
+MIT for this code. Vendored libraries keep their own MIT licenses (`vendor/`).

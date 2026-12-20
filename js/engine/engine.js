@@ -1,0 +1,221 @@
+/**
+ * GameEngine: the shell around games. Owns lobby -> game -> results, the VIP, session scores,
+ * and the render/sync loop. Games talk to it only through the ctx object.
+ */
+import { MSG } from '../net/protocol.js';
+import { hostNow } from '../core/util.js';
+
+const FLUSH_MS = 33;
+
+export class GameEngine {
+  constructor({ server, games, sfx = () => {}, onRender = () => {}, onChange = () => {}, timeScale = 1, now = hostNow }) {
+    this.server = server;
+    this.games = games;
+    this.sfxFn = sfx;
+    this.onRender = onRender;
+    this.onChange = onChange;
+    this.timeScale = timeScale;
+    this.now = now;
+    this.phase = 'lobby';
+    this.mod = null;
+    this.meta = null;
+    this.gameScores = new Map();
+    this.results = null;
+    this._timers = new Set();
+    this._flushTimer = null;
+    this._lastFlush = 0;
+
+    server.onAction = (pid, action) => this.handleAction(pid, action);
+    server.on('player-join', (p) => { this.sfxFn('join'); this._safe(() => this.mod?.onPlayerJoin?.(p.id)); this.onChange(); this.invalidate(); });
+    server.on('player-rejoin', (p) => { this.sfxFn('join'); this._safe(() => this.mod?.onPlayerRejoin?.(p.id)); this.invalidate(); });
+    server.on('player-drop', (p) => { this.sfxFn('drop'); this._safe(() => this.mod?.onPlayerDrop?.(p.id)); this.invalidate(); });
+    server.on('player-leave', (p) => { this._safe(() => this.mod?.onPlayerDrop?.(p.id)); this.onChange(); this.invalidate(); });
+    server.on('resync', () => this.invalidate());
+  }
+
+  _safe(fn) { try { return fn(); } catch (err) { console.error('[engine] game module error', err); return undefined; } }
+
+  sfx(name) { this.sfxFn(name); }
+
+  vipId() { return this.server.connected()[0]?.id || null; }
+
+  /* ---------------------------------------------------------- loop */
+
+  invalidate() {
+    if (this._flushTimer) return;
+    const wait = Math.max(0, FLUSH_MS - (this.now() - this._lastFlush));
+    this._flushTimer = setTimeout(() => this.flush(), wait);
+  }
+
+  flush() {
+    clearTimeout(this._flushTimer);
+    this._flushTimer = null;
+    this._lastFlush = this.now();
+    const vip = this.vipId();
+    this.server.sendLobby({ vip, phase: this.phase, game: this.meta?.id || null });
+    for (const p of this.server.connected()) this.server.sendView(p.id, this.controllerView(p.id, vip));
+    this._safe(() => this.onRender());
+  }
+
+  controllerView(pid, vip = this.vipId()) {
+    let body;
+    if (this.phase === 'game' && this.mod) body = this._safe(() => this.mod.getControllerView(pid));
+    else if (this.phase === 'results') body = this.resultsView(pid, vip);
+    else body = this.lobbyView(pid, vip);
+    if (!body) body = { type: 'wait', title: 'Look at the big screen' };
+    const p = this.server.players.get(pid);
+    return { ...body, me: { score: p?.score || 0, gameScore: this.gameScores.get(pid) || 0 }, vip: pid === vip, game: this.meta?.id || null };
+  }
+
+  hostView() { return this.phase === 'game' && this.mod ? this._safe(() => this.mod.getHostView()) : null; }
+
+  /* --------------------------------------------------------- shell */
+
+  gameAvailability() {
+    const n = this.server.connected().length;
+    return this.games.map((G) => ({
+      ...G.meta,
+      ok: n >= G.meta.minPlayers && n <= G.meta.maxPlayers,
+      note: n < G.meta.minPlayers ? `Needs ${G.meta.minPlayers}+ players` : n > G.meta.maxPlayers ? `Max ${G.meta.maxPlayers} players` : '',
+    }));
+  }
+
+  lobbyView(pid, vip) {
+    if (pid !== vip) {
+      const vipName = this.server.players.get(vip)?.name || 'the VIP';
+      return { type: 'wait', key: 'lobby', emoji: '🎉', title: "You're in!", message: `Waiting for ${vipName} to pick a game…` };
+    }
+    return {
+      type: 'choices', id: 'shell:pick', title: "You're the VIP 👑", prompt: 'Pick a game to start',
+      options: this.gameAvailability().map((g) => ({ id: g.id, label: `${g.icon} ${g.title}`, sub: g.tagline, disabled: !g.ok, note: g.note })),
+    };
+  }
+
+  resultsView(pid, vip) {
+    const r = this.results;
+    const standings = r?.standings || [];
+    const idx = standings.findIndex((s) => s.id === pid);
+    const view = {
+      type: 'results', title: `${r?.title || 'Game'} is over!`,
+      rank: idx >= 0 ? idx + 1 : null, total: standings.length,
+      score: idx >= 0 ? standings[idx].score : 0,
+      top: standings.slice(0, 3).map((s) => ({ name: s.name, avatar: s.avatar, score: s.score })),
+    };
+    if (pid === vip) view.actions = { id: 'shell:after', options: [{ id: 'again', label: '🔁 Play again' }, { id: 'lobby', label: '🏠 Back to lobby' }] };
+    else view.message = 'Waiting for the VIP…';
+    return view;
+  }
+
+  handleAction(pid, a) {
+    if (typeof a.id === 'string' && a.id.startsWith('shell:')) {
+      if (pid !== this.vipId()) return { ok: false, error: 'Only the VIP can do that' };
+      if (a.id === 'shell:pick' && this.phase === 'lobby') return this.startGame(String(a.choice));
+      if (a.id === 'shell:after' && this.phase === 'results') {
+        if (a.choice === 'again') return this.startGame(this.results.gameId);
+        this.toLobby();
+        return { ok: true };
+      }
+      return { ok: false, error: 'Not now' };
+    }
+    if (this.phase !== 'game' || !this.mod) return { ok: false, error: 'Not now' };
+    const res = this._safe(() => this.mod.onPlayerInput(pid, a)) || { ok: false, error: 'Host error' };
+    this.invalidate();
+    return res;
+  }
+
+  startGame(id) {
+    const G = this.games.find((g) => g.meta.id === id);
+    if (!G) return { ok: false, error: 'Unknown game' };
+    const avail = this.gameAvailability().find((g) => g.id === id);
+    if (!avail.ok) return { ok: false, error: avail.note };
+    this._disposeModule();
+    this.gameScores = new Map();
+    this.results = null;
+    this.meta = G.meta;
+    this.phase = 'game';
+    this.mod = new G(this.makeCtx());
+    this.sfx('start');
+    this._safe(() => this.mod.onStart());
+    this.invalidate();
+    return { ok: true };
+  }
+
+  endGame() {
+    if (this.phase !== 'game') return;
+    const standings = this.standings();
+    for (const s of standings) {
+      const p = this.server.players.get(s.id);
+      if (p) p.score += s.score;
+    }
+    this.results = { gameId: this.meta.id, title: this.meta.title, standings };
+    this._disposeModule();
+    this.phase = 'results';
+    this.sfx('win');
+    this.onChange();
+    this.invalidate();
+  }
+
+  /** Quit without awarding points. */
+  toLobby() {
+    this._disposeModule();
+    this.phase = 'lobby';
+    this.meta = null;
+    this.results = null;
+    this.gameScores = new Map();
+    this.invalidate();
+  }
+
+  standings() {
+    return this.server.list()
+      .filter((p) => p.connected || this.gameScores.has(p.id))
+      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: this.gameScores.get(p.id) || 0 }))
+      .sort((a, b) => b.score - a.score);
+  }
+
+  _clearTimers() { for (const t of this._timers) clearTimeout(t); this._timers.clear(); }
+
+  _disposeModule() {
+    this._clearTimers();
+    if (this.mod) this._safe(() => this.mod.dispose?.());
+    this.mod = null;
+  }
+
+  /* ---------------------------------------------------------- ctx */
+
+  makeCtx() {
+    const engine = this;
+    const server = this.server;
+    let alive = true;
+    const pub = (p) => (p ? { id: p.id, name: p.name, avatar: p.avatar, color: p.color, connected: p.connected } : null);
+    const ctx = {
+      players: () => server.list().map(pub),
+      activePlayers: () => server.connected().map(pub),
+      player: (id) => pub(server.players.get(id)),
+      isConnected: (id) => !!server.players.get(id)?.connected,
+      rtt: (id) => server.players.get(id)?.rtt || 0,
+      addPoints: (id, n) => { if (server.players.has(id)) engine.gameScores.set(id, (engine.gameScores.get(id) || 0) + n); },
+      gameScore: (id) => engine.gameScores.get(id) || 0,
+      gameScores: () => engine.standings(),
+      now: () => engine.now(),
+      scale: (ms) => ms * engine.timeScale,
+      setTimeout: (fn, ms) => {
+        const t = setTimeout(() => {
+          engine._timers.delete(t);
+          if (!alive || engine.mod?.ctx !== ctx) return;
+          engine._safe(fn);
+          engine.invalidate();
+        }, ms * engine.timeScale);
+        engine._timers.add(t);
+        return t;
+      },
+      clearTimeout: (t) => { clearTimeout(t); engine._timers.delete(t); },
+      clearTimers: () => engine._clearTimers(),
+      update: (urgent) => (urgent ? engine.flush() : engine.invalidate()),
+      sfx: (name) => engine.sfx(name),
+      end: () => { alive = false; engine.endGame(); },
+    };
+    return ctx;
+  }
+}
+
+export { MSG };
