@@ -32,7 +32,7 @@ export default class MajorityRules extends GameModule {
     this.answers = new Map(); // pid -> option index
     this.deltas = new Map();
     this.say(`${this.mult > 1 ? 'Final round, double points!' : `Round ${this.round}.`} ${this.poll.q} Pick what everyone else will pick.`);
-    this.setPhase('intro', T.intro, () => this.setPhase('answer', T.answer, () => this.reveal()));
+    this.setPhase('intro', T.intro, () => this.setPhase('answer', this.answerMs(T.answer), () => this.reveal()));
   }
 
   counts() {

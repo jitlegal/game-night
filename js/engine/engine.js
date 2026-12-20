@@ -26,6 +26,7 @@ export class GameEngine {
     this.games = games;
     this.sfxFn = sfx;
     this.announceFn = announce;
+    this.answerScale = 1; // multiplies answer/draw/vote timers only (Host lobby setting)
     this.onRender = onRender;
     this.onChange = onChange;
     this.timeScale = timeScale;
@@ -232,6 +233,7 @@ export class GameEngine {
       clearTimers: () => engine._clearTimers(),
       update: (urgent) => (urgent ? engine.flush() : engine.invalidate()),
       sfx: (name) => engine.sfx(name),
+      answerTime: (ms) => Math.round(ms * engine.answerScale),
       announce: (text) => { if (alive) engine.announce(text); },
       end: () => { alive = false; engine.endGame(); },
     };

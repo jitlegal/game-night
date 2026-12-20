@@ -127,3 +127,33 @@ test('closest guess parses friendly numbers', () => {
   assert.equal(parseGuess('42.195 km'), 42.195);
   assert.ok(Number.isNaN(parseGuess('lots')));
 });
+
+test('answer-time setting stretches input phases but not reveals', async () => {
+  const { GameEngine } = await import('../js/engine/engine.js');
+  const { HostServer } = await import('../js/net/host-server.js');
+  const { MemoryHub } = await import('../js/net/transport.js');
+  const { GAMES } = await import('../js/games/index.js');
+  const hub = new MemoryHub({ latency: 1 });
+  const server = new HostServer({ room: 'TIME' });
+  server.attach(hub.hostTransport());
+  const engine = new GameEngine({ server, games: GAMES });
+  try {
+    const FF = GAMES.find((g) => g.meta.id === 'fakefacts');
+    const phaseLen = (scale, step) => {
+      engine.answerScale = scale;
+      const m = new FF(engine.makeCtx());
+      engine.mod = m;
+      m.round = 1;
+      step(m);
+      const len = m.deadline - engine.now();
+      engine._disposeModule();
+      return Math.round(len / 100) / 10; // seconds, 0.1 s precision
+    };
+    // the write phase follows the setting...
+    assert.equal(phaseLen(1, (m) => m.startWrite()), 60);
+    assert.equal(phaseLen(2, (m) => m.startWrite()), 120);
+    assert.equal(phaseLen(0.75, (m) => m.startWrite()), 45);
+    // ...the round intro (a non-answer phase) does not
+    assert.equal(phaseLen(2, (m) => m.nextRound()), 3.5);
+  } finally { server.destroy(); engine._disposeModule(); }
+});

@@ -193,3 +193,11 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .field small.hint { color: var(--ink-dim); font-size: 0.75em; margin-top: 0.25em; }
 .status-line { color: var(--ink) !important; font-weight: 600; }
 .modal-actions.left { justify-content: flex-start; }
+
+/* lobby: answer-time picker beside "Pick a game" */
+.pick-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; flex-wrap: wrap; }
+.answer-time { display: flex; align-items: center; gap: 0.5em; font-size: 0.7em; }
+.answer-time-label { color: var(--ink-dim); font-weight: 700; white-space: nowrap; }
+.answer-time-opts { display: flex; gap: 0.35em; }
+.answer-time .chip { font: inherit; font-weight: 700; color: var(--ink); background: transparent; border: 2px solid var(--line); border-radius: 999px; padding: 0.3em 0.8em; cursor: pointer; white-space: nowrap; }
+.answer-time .chip.on { background: var(--accent, #ffd60a); border-color: var(--accent, #ffd60a); color: #1a1035; }

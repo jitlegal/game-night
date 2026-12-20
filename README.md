@@ -14,6 +14,8 @@ Couch party games in the browser. Open the **Host** on a TV or laptop, scan the 
 | 🗳️ **Majority Rules** | 3–10 | A poll with no right answer. Pick what you think most people will pick; everyone in the biggest group scores. 5 rounds. |
 | 🎯 **Closest Guess** | 1–10 | Estimation trivia ("How many keys on a piano?"). Type a number; the closest guesses score, and an exact answer earns a bonus. 5 rounds. |
 
+**Answer time:** if the timers feel rushed, pick **Short, Normal, Long (×1.5), Extra long (×2) or No rush (×3)** beside "Pick a game" in the lobby. It stretches every phase where players type, draw, pick or vote (for example, Fake Facts gives 60 s to write a lie on Normal and 90 s on Long). Reveals and Fast Fingers' reflex rounds keep their pace. The TV remembers the choice. Rounds still end early once everyone has answered.
+
 | Fake Facts reveal | Doodle Dupes live previews | Phone controller |
 | --- | --- | --- |
 | ![](docs/screenshots/fake-facts-reveal.png) | ![](docs/screenshots/doodle-live-previews.png) | ![](docs/screenshots/phone-draw.png) |

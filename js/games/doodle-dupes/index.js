@@ -34,7 +34,7 @@ export default class DoodleDupes extends GameModule {
     this.artists.forEach((pid, i) => { this.prompt.set(pid, prompts[i]); this.preview.set(pid, []); this.version.set(pid, 0); });
     this.spare = prompts.slice(this.artists.length);
     this.say('Check your phones for your secret prompt, and start drawing!');
-    this.setPhase('intro', T.intro, () => this.setPhase('draw', T.draw, () => this.endDrawing()));
+    this.setPhase('intro', T.intro, () => this.setPhase('draw', this.answerMs(T.draw), () => this.endDrawing()));
   }
 
   drawId(pid) { return `dd-draw-${pid}`; }
@@ -60,13 +60,13 @@ export default class DoodleDupes extends GameModule {
     this.bluff = new BluffRound({ truth: this.prompt.get(this.artist), houseLies: shuffle(this.spare).slice(0, 6), maxLength: 45 });
     this.result = null;
     this.say(this.idx === 0 ? 'Masterpieces are in! What on earth is this one?' : 'Next drawing. What do you think it is?');
-    this.setPhase('caption', T.caption, () => this.startVote());
+    this.setPhase('caption', this.answerMs(T.caption), () => this.startVote());
   }
 
   guessers() { return this.ctx.activePlayers().filter((p) => p.id !== this.artist); }
   allDone(set) { const g = this.guessers(); return g.length > 0 && g.every((p) => set.has(p.id)); }
 
-  startVote() { this.bluff.buildOptions(); this.setPhase('vote', T.vote, () => this.startReveal()); }
+  startVote() { this.bluff.buildOptions(); this.setPhase('vote', this.answerMs(T.vote), () => this.startReveal()); }
 
   startReveal() {
     this.result = this.bluff.score({ truthPts: 1000, foolPts: 500, artist: this.artist, artistPts: 500 });

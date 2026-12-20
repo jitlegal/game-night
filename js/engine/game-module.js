@@ -26,6 +26,9 @@ export class GameModule {
   onPlayerRejoin() {}
   dispose() {}
 
+  /** Length of a phase where players type, draw, pick or vote, after the Host's answer-time setting. */
+  answerMs(ms) { return this.ctx.answerTime ? this.ctx.answerTime(ms) : ms; }
+
   /** Announcer line (spoken on the TV). Safe to call anywhere; queued and skipped if stale. */
   say(text) { this.ctx.announce?.(text); }
 

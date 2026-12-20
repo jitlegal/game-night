@@ -39,12 +39,12 @@ export default class FakeFacts extends GameModule {
     this.setPhase('intro', T.intro, () => this.startWrite());
   }
 
-  startWrite() { this.setPhase('write', T.write, () => this.startVote()); }
+  startWrite() { this.setPhase('write', this.answerMs(T.write), () => this.startVote()); }
 
   startVote() {
     this.bluff.buildOptions();
     this.say('Pens down! Now find the truth.');
-    this.setPhase('vote', T.vote, () => this.startReveal());
+    this.setPhase('vote', this.answerMs(T.vote), () => this.startReveal());
   }
 
   startReveal() {

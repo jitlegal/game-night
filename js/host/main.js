@@ -14,6 +14,18 @@ import { spawnBots } from '../dev/bots.js';
 import { avatar, leaderboard, startDeadlineTicker } from '../ui/components.js';
 
 const SESSION_KEY = 'gn-host';
+const ANSWER_TIME_KEY = 'gn-answer-time';
+const ANSWER_TIMES = [
+  [0.75, 'Short'],
+  [1, 'Normal'],
+  [1.5, 'Long'],
+  [2, 'Extra long'],
+  [3, 'No rush'],
+];
+function loadAnswerScale() {
+  const v = Number(localStorage.getItem(ANSWER_TIME_KEY));
+  return ANSWER_TIMES.some(([x]) => x === v) ? v : 1;
+}
 const cfg = runtimeConfig();
 const app = document.getElementById('app');
 
@@ -76,6 +88,7 @@ async function openRoom() {
   transport.onStatus = (s) => { ui.signaling = s; draw(); };
 
   engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => announcer.say(t), onRender: draw, onChange: saveSession });
+  engine.answerScale = loadAnswerScale();
   server.on('roster', saveSession);
 
   if (cfg.bots) {
@@ -123,13 +136,27 @@ function lobbyStage() {
         players.map((p) => h('button.player-slot', { key: p.id, title: 'Click to remove this player', onclick: () => { ui.kickId = p.id; draw(); } },
           avatar(p, { size: 'md', badge: p.id === vip ? '👑' : null }))),
         Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
-      h('h2.pick-title', 'Pick a game'),
+      h('div.pick-row', h('h2.pick-title', 'Pick a game'), answerTimePicker()),
       h('div.game-cards', engine.gameAvailability().map((g) =>
         h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => engine.startGame(g.id) },
           h('div.game-card-icon', g.icon),
           h('div.game-card-title', g.title),
           h('div.game-card-tag', g.tagline),
           h('div.game-card-note', g.ok ? `${g.minPlayers}–${g.maxPlayers} players` : g.note))))));
+}
+
+/** Lobby control: how long players get to type, draw, pick and vote. Reflex rounds are not affected. */
+function answerTimePicker() {
+  const cur = engine.answerScale;
+  const secs = Math.round(60 * cur);
+  return h('div.answer-time', { title: `Time to type, draw, pick and vote (${cur}× normal). Fake Facts gives ${secs} s to write a lie at this setting. Fast Fingers is not affected.` },
+    h('span.answer-time-label', '⏱ Answer time'),
+    h('div.answer-time-opts', ANSWER_TIMES.map(([x, label]) =>
+      h(`button.chip${x === cur ? '.on' : ''}`, { key: String(x), title: `${x}× the normal time`, onclick: () => {
+        engine.answerScale = x;
+        try { localStorage.setItem(ANSWER_TIME_KEY, String(x)); } catch { /* ignore */ }
+        draw();
+      } }, label))));
 }
 
 function resultsStage() {

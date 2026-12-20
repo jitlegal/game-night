@@ -47,7 +47,7 @@ export default class ClosestGuess extends GameModule {
     this.rows = null;
     this.deltas = new Map();
     this.say(`${this.mult > 1 ? 'Final round, double points!' : `Round ${this.round}.`} ${this.q.q}`);
-    this.setPhase('intro', T.intro, () => this.setPhase('guess', T.guess, () => this.reveal()));
+    this.setPhase('intro', T.intro, () => this.setPhase('guess', this.answerMs(T.guess), () => this.reveal()));
   }
 
   error(g) { return this.q.year ? Math.abs(g - this.q.a) : Math.abs(g - this.q.a) / Math.max(Math.abs(this.q.a), 1e-9); }
