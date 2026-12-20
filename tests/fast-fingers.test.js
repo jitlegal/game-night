@@ -51,3 +51,55 @@ test('mash counts are capped to a human tap rate', () => {
   g.onPlayerInput('a', { type: 'mash', id: g.tapId, n: 5 });
   assert.ok(g.counts.get('a') >= 5, 'counts never go down');
 });
+
+test('quick math and odd one out: fastest right answer wins, wrong answers cost points', () => {
+  const now = { t: 0 };
+  const ctx = fakeCtx(now, { a: 100, b: 100 });
+  ctx.activePlayers = () => [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const g = new FastFingers(ctx);
+  g.onStart();
+  for (const r of [2, 4]) {
+    g.r = r;
+    g.picks = new Map();
+    g.startPick();
+    const wrong = g.puzzle.options.find((o) => o.id !== g.puzzle.answer).id;
+    now.t += 1500;
+    assert.ok(g.onPlayerInput('b', { type: 'choose', id: g.tapId, choice: wrong }).ok);
+    now.t += 500;
+    assert.ok(g.onPlayerInput('a', { type: 'choose', id: g.tapId, choice: g.puzzle.answer }).ok);
+    assert.equal(g.onPlayerInput('a', { type: 'choose', id: g.tapId, choice: wrong }).ok, false, 'one answer each');
+    g.finishPick();
+    const row = (id) => g.results.find((x) => x.pid === id);
+    const mult = r === 4 ? 2 : 1;
+    assert.equal(row('a').pts, 1000 * mult);
+    assert.ok(row('b').wrong && row('b').pts < 0);
+    assert.ok(row('c').missed && row('c').pts === 0);
+  }
+});
+
+test('stop the clock ranks taps by distance from 10.00 s', () => {
+  const now = { t: 0 };
+  const ctx = fakeCtx(now, { a: 0, b: 0 });
+  const g = new FastFingers(ctx);
+  g.onStart();
+  g.r = 3;
+  g.taps = new Map();
+  g.startClock();
+  now.t = 9000;
+  g.onPlayerInput('a', { type: 'tap', id: g.tapId, t: 9000 });
+  now.t = 10300;
+  g.onPlayerInput('b', { type: 'tap', id: g.tapId, t: 10300 });
+  g.finishClock();
+  const [first, second] = g.results;
+  assert.equal(first.pid, 'b');
+  assert.equal(first.off, 300);
+  assert.equal(second.off, -1000);
+  assert.equal(g.metric(first), '10.30 s (+0.30)');
+});
+
+test('every fast fingers round is a different kind', () => {
+  const g = new FastFingers({ ...fakeCtx({ t: 0 }, {}) });
+  const kinds = [];
+  for (g.r = 0; g.r < 5; g.r++) kinds.push(g.round.kind);
+  assert.equal(new Set(kinds).size, 5);
+});

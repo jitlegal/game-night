@@ -85,7 +85,9 @@ export class Bot {
         break;
       }
       case 'tap':
-        if (v.mode === 'draw') {
+        if (v.mode === 'clock') {
+          if (v.state === 'go') this.once(`clock:${v.id}`, randInt(8500, 11500), () => c.send({ type: 'tap', id: v.id, t: c.hostNow() }));
+        } else if (v.mode === 'draw') {
           if (v.state === 'steady' && Math.random() < this.falseStartRate) this.once(`fs:${v.id}`, 300, () => c.send({ type: 'tap', id: v.id, t: c.hostNow() }));
           if (v.state === 'go') this.once(`tap:${v.id}`, randInt(180, 600), () => c.send({ type: 'tap', id: v.id, t: c.hostNow() }));
         } else if (v.state === 'mash' && !this.done.has(`mash:${v.id}`)) {

@@ -124,8 +124,9 @@ export function createWidgets(ctx) {
   /* -------------------------------------------------------------- tap */
   function tap(v) {
     const s = st(`${v.id}`);
-    if (v.mode === 'draw') {
-      const label = { steady: 'WAIT…', go: 'TAP!', done: v.result || 'Got it!', 'false-start': 'Too soon! 💥' }[v.state] || '';
+    if (v.mode === 'draw' || v.mode === 'clock') {
+      const clock = v.mode === 'clock';
+      const label = { steady: 'WAIT…', go: clock ? 'STOP!' : 'TAP!', done: v.result || 'Got it!', 'false-start': 'Too soon! 💥' }[v.state] || '';
       const onDown = (e) => {
         e.preventDefault();
         if (s.tapped || (v.state !== 'steady' && v.state !== 'go')) return;
@@ -138,7 +139,7 @@ export function createWidgets(ctx) {
       return h('div.w-tap', { key: `tap-${v.id}` },
         h('div.w-kicker', v.title),
         h(`button.tap-pad.state-${state}`, { onpointerdown: onDown }, s.tapped && v.state === 'go' ? 'Sent!' : label),
-        h('p.w-sub', v.state === 'steady' ? 'Watch the TV. Tap on DRAW!' : ''));
+        h('p.w-sub', clock ? 'Count in your head. Tap at exactly 10.00 seconds!' : v.state === 'steady' ? 'Watch the TV. Tap on DRAW!' : ''));
     }
     // mash
     if (v.state === 'mash' && !s.loop) {
