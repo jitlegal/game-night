@@ -19,7 +19,7 @@ const GUESSER_PTS = 200;
 const MAX_TURNS_PER_TEAM = 3;
 
 export default class WordRush extends GameModule {
-  static meta = { id: 'wordrush', teamGame: true, title: 'Word Rush', tagline: 'Describe the word without saying it. Your team shouts guesses.', icon: '🗣️', minPlayers: 4, maxPlayers: 10,
+  static meta = { id: 'wordrush', category: 'social', teamGame: true, title: 'Word Rush', tagline: 'Describe the word without saying it. Your team shouts guesses.', icon: '🗣️', minPlayers: 4, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Off-limits words', desc: 'Each card has three words you cannot say. The other team can buzz you.' },
       { id: 'free', label: 'Free talk', desc: 'No off-limits words, anything goes except the word itself. Great with kids.' },

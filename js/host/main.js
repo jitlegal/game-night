@@ -11,6 +11,7 @@ import { HostServer } from '../net/host-server.js';
 import { LocalHostTransport, MemoryHub, PeerHostTransport } from '../net/transport.js';
 import { GameEngine } from '../engine/engine.js';
 import { GAMES } from '../games/index.js';
+import { shelve } from '../games/categories.js';
 import { spawnBots } from '../dev/bots.js';
 import { avatar, leaderboard, startDeadlineTicker, timer } from '../ui/components.js';
 
@@ -73,9 +74,9 @@ function teamsToggle() {
   const ok = engine.teamsPossible();
   const on = engine.teamsOn;
   return h('div.lobby-teams',
-    h(`button.chip.auto-toggle${on && ok ? '.on' : ''}`, { disabled: !ok, title: ok ? 'Split the room into two teams for every game. Points add up for your team.' : 'Teams need 4 or more players', onclick: () => setTeams(!on) },
-      ok ? (on ? '👥 Teams: on' : '👥 Teams: off') : '👥 Teams (4+ players)'),
-    on && ok ? h('button.chip.auto-toggle', { title: 'Mix up the teams', onclick: () => engine.shuffleTeams() }, '🔀 Shuffle') : null,
+    h(`button.chip.rule-chip${on && ok ? '.on' : ''}`, { disabled: !ok, title: ok ? 'Split the room into two teams for every game. Points add up for your team.' : 'Teams need 4 or more players', onclick: () => setTeams(!on) },
+      h('span.rule-name', '👥 Teams'), h('strong.rule-val', ok ? (on ? 'On' : 'Off') : '4+ players')),
+    on && ok ? h('button.chip.rule-chip', { title: 'Mix up the teams', onclick: () => engine.shuffleTeams() }, '🔀 Shuffle') : null,
     on && ok && (engine.teamWins[0] || engine.teamWins[1]) ? h('span.hint', `Wins tonight: ${TEAMS[0].emoji} ${engine.teamWins[0]} · ${TEAMS[1].emoji} ${engine.teamWins[1]}`) : null);
 }
 /** On-screen captions of what the announcer says: on unless this TV turned them off. */
@@ -128,8 +129,8 @@ function autoBanner() {
 
 function autopilotToggle() {
   const on = engine.autopilot;
-  return h(`button.chip.auto-toggle${on ? '.on' : ''}`, { title: on ? 'The announcer picks and starts games by itself; the VIP or this screen can take over at any time.' : 'Games start only when the VIP or this screen picks one.', onclick: () => setAutopilot(!on) },
-    on ? '🎙️ Auto-host on' : '🎙️ Auto-host off');
+  return h(`button.chip.rule-chip${on ? '.on' : ''}`, { title: on ? 'The announcer picks and starts games by itself; the VIP or this screen can take over at any time.' : 'Games start only when the VIP or this screen picks one.', onclick: () => setAutopilot(!on) },
+    h('span.rule-name', '🎙️ Auto-host'), h('strong.rule-val', on ? 'On' : 'Off'));
 }
 
 function loadAnswerScale() {
@@ -237,49 +238,77 @@ function lobbyStage() {
   const players = server.list();
   const connected = server.connected();
   const vip = engine.vipId();
-  // pad the grid with empty seats to the end of the current row of 5 (at least one row)
-  const slots = Math.max(0, Math.min(cfg.MAX_PLAYERS, Math.max(5, Math.ceil((players.length + 1) / 5) * 5)) - players.length);
+  // pad the grid with empty seats to the end of the current row of 4 (at least one row)
+  const slots = Math.max(0, Math.min(cfg.MAX_PLAYERS, Math.max(4, Math.ceil((players.length + 1) / 4) * 4)) - players.length);
+  const games = engine.gameAvailability();
+  const playable = games.filter((g) => g.ok).length;
   return h('div.lobby', { key: 'lobby' },
-    h('section.join-card',
-      h('h2', 'Scan to join'),
-      qrCanvas(url, { px: 520 }),
-      h('div.join-code', room.split('').map((c, i) => h('span', { key: String(i) }, c))),
-      h('p.join-hint', 'or open ', h('strong', url.replace(/^https?:\/\//, '').replace(/\?.*$/, '')), ' and type the code')),
+    h('aside.lobby-side',
+      h('section.join-card',
+        h('h2', '📱 Scan to join'),
+        qrCanvas(url, { px: 520 }),
+        h('div.join-code', room.split('').map((c, i) => h('span', { key: String(i) }, c))),
+        h('p.join-hint', 'or open ', h('strong', url.replace(/^https?:\/\//, '').replace(/\?.*$/, '')), ' and type the code')),
+      h('section.lobby-players',
+        h('div.lobby-head', h('h2', 'Players'), h('span.count-pill', `${connected.length} / ${cfg.MAX_PLAYERS}`)),
+        h('div.player-grid',
+          players.map((p) => {
+            const t = engine.teamsOn && engine.teamsPossible() ? engine.teamOfPlayer(p.id) : null;
+            return h('button.player-slot', { key: p.id, title: `${p.name}${p.score ? `: ${p.score} points tonight` : ''}. Click to remove this player.`, onclick: () => { ui.kickId = p.id; draw(); } },
+              avatar(p, { size: 'sm', badge: p.id === vip ? '👑' : null }),
+              t ? h('span.team-tag', { title: t.name }, t.emoji) : null);
+          }),
+          Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
+        vip ? h('p.hint.lobby-vip-hint', engine.autopilot ? '🎙️ The announcer picks games. 👑 The VIP can override from their phone.' : '👑 The VIP can also pick a game from their phone.') : null)),
     h('section.lobby-main',
-      h('div.lobby-head', h('h2', `Players (${connected.length}/${cfg.MAX_PLAYERS})`),
-        vip ? h('p.hint', engine.autopilot ? '🎙️ The announcer picks the next game. 👑 The VIP can override from their phone.' : '👑 The VIP can also start a game from their phone') : null),
-      h('div.player-grid',
-        players.map((p) => {
-          const t = engine.teamsOn && engine.teamsPossible() ? engine.teamOfPlayer(p.id) : null;
-          return h('button.player-slot', { key: p.id, title: 'Click to remove this player', onclick: () => { ui.kickId = p.id; draw(); } },
-            avatar(p, { size: players.length > 5 ? 'sm' : 'md', badge: p.id === vip ? '👑' : null }),
-            t ? h('span.team-tag', { title: t.name }, t.emoji) : null);
-        }),
-        Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
-      engine.spinning ? roulette() : autoBanner(),
-      h('div.pick-row', h('h2.pick-title', 'Pick a game'),
-        h('button.chip.auto-toggle.spin-btn', { disabled: engine.spinning, title: 'Let the wheel pick the next game', onclick: () => { engine.spin(); draw(); } }, '🎰 Spin'),
-        autopilotToggle(), teamsToggle(), answerTimePicker()),
-      h('div.game-cards', engine.gameAvailability().map((g) =>
-        h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => { if (g.variants?.length > 1) { engine.cancelAuto(); ui.variantFor = g.id; announcer.prefetch(engine.introLines(g.id)); draw(); } else engine.startGame(g.id); } },
-          h('div.game-card-icon', g.icon),
-          h('div.game-card-title', g.title),
-          h('div.game-card-tag', g.tagline),
-          h('div.game-card-note', g.ok ? `${g.minPlayers}–${g.maxPlayers} players${g.variants?.length > 1 ? ` · ${g.variants.length} modes` : ''}${g.teams === 'only' ? ' · teams' : engine.teamsOn && g.teams === 'no' ? ' · solo only' : ''}` : g.note))))));
+      engine.spinning ? roulette() : (autoBanner() || h('div.pick-head', { key: 'pick-head' },
+        h('h2.pick-title', 'Pick a game'),
+        h('span.pick-sub', !connected.length ? 'Waiting for players to join…' : playable === games.length ? 'Everything is unlocked. Tap a game to start.' : `${playable} of ${games.length} games ready for ${connected.length} ${connected.length === 1 ? 'player' : 'players'}`),
+        h('button.btn.spin-btn', { disabled: engine.spinning || !playable, title: 'Let the wheel pick the next game', onclick: () => { engine.spin(); draw(); } }, '🎰 Surprise me'))),
+      engine.spinning ? null : h('div.game-shelves', shelve(games).map((s) =>
+        h('div.game-shelf', { key: `shelf-${s.id}` },
+          h('div.shelf-label', h('span.shelf-icon', s.icon), h('span.shelf-name', s.label), s.blurb ? h('span.shelf-blurb', s.blurb) : null),
+          h('div.game-cards', s.games.map(gameCard)))))));
 }
 
-/** Lobby control: how long players get to type, draw, pick and vote. Reflex rounds are not affected. */
+/** Lobby footer (where the score strip sits during games): settings that apply to every game. */
+function houseRules() {
+  return h('footer.house-rules',
+    h('span.house-rules-label', 'House rules'),
+    autopilotToggle(), teamsToggle(), answerTimePicker());
+}
+
+/** One game on the lobby shelf: the player count always sits in the same corner, locked games say how many more are needed. */
+function gameCard(g) {
+  const tags = [
+    g.teams === 'only' ? 'Teams' : engine.teamsOn && g.teams === 'no' ? 'Solo only' : null,
+  ].filter(Boolean);
+  const open = () => {
+    if (g.variants?.length > 1) { engine.cancelAuto(); ui.variantFor = g.id; announcer.prefetch(engine.introLines(g.id)); draw(); } else engine.startGame(g.id);
+  };
+  return h(`button.game-card.game-${g.id}${g.ok ? '' : '.locked'}`, { key: g.id, disabled: !g.ok, title: g.ok ? `${g.title}: ${g.tagline}` : g.note, onclick: open },
+    h('div.game-card-icon', g.icon),
+    h('div.game-card-title', g.title),
+    h('div.game-card-tag', g.tagline),
+    h('div.game-card-tags',
+      h(`span.game-card-players${g.ok ? '' : '.need'}`, { title: `${g.minPlayers} to ${g.maxPlayers} players` },
+        g.ok ? `👥 ${g.minPlayers === g.maxPlayers ? g.minPlayers : `${g.minPlayers}–${g.maxPlayers}`} players` : `🔒 ${g.minPlayers}+ players`),
+      g.ok ? tags.map((t) => h('span.game-card-chip', { key: t }, t))
+        : h('span.game-card-unlock', g.need ? `${g.need} more to unlock` : g.note)));
+}
+
+/** Lobby control: how long players get to type, draw, pick and vote. Reflex rounds are not affected. Click to cycle. */
 function answerTimePicker() {
   const cur = engine.answerScale;
   const secs = Math.round(60 * cur);
-  return h('div.answer-time', { title: `Time to type, draw, pick and vote (${cur}× normal). Fake Facts gives ${secs} s to write a lie at this setting. Fast Fingers is not affected.` },
-    h('span.answer-time-label', '⏱ Answer time'),
-    h('div.answer-time-opts', ANSWER_TIMES.map(([x, label]) =>
-      h(`button.chip${x === cur ? '.on' : ''}`, { key: String(x), title: `${x}× the normal time`, onclick: () => {
-        engine.answerScale = x;
-        try { localStorage.setItem(ANSWER_TIME_KEY, String(x)); } catch { /* ignore */ }
-        draw();
-      } }, label))));
+  const i = Math.max(0, ANSWER_TIMES.findIndex(([x]) => x === cur));
+  const [, label] = ANSWER_TIMES[i];
+  return h('button.chip.rule-chip', { title: `Time to type, draw, pick and vote (${cur}× normal). Fake Facts gives ${secs} s to write a lie at this setting. Fast Fingers is not affected. Click to change.`, onclick: () => {
+    const [x] = ANSWER_TIMES[(i + 1) % ANSWER_TIMES.length];
+    engine.answerScale = x;
+    try { localStorage.setItem(ANSWER_TIME_KEY, String(x)); } catch { /* ignore */ }
+    draw();
+  } }, h('span.rule-name', '⏱ Answer time'), h('strong.rule-val', label));
 }
 
 function resultsStage() {
@@ -466,7 +495,7 @@ function variantModal() {
       h('div.variant-list', g.variants.map((v, i) => {
         const short = n < (v.minPlayers || 0);
         return h('button.variant-btn', { key: v.id, disabled: short, onclick: () => { ui.variantFor = null; const r = engine.startGame(g.id, v.id); if (!r.ok) alert(r.error); draw(); } },
-          h('span.variant-label', `${v.label}${i === 0 ? ' · classic' : ''}`),
+          h('span.variant-label', v.label, i === 0 && !/^classic/i.test(v.label) ? h('span.variant-classic', ' · classic') : null),
           h('span.variant-desc', short ? `Needs ${v.minPlayers}+ players` : v.desc));
       })),
       h('div.modal-actions', h('button.btn', { onclick: close }, 'Cancel'))));
@@ -519,11 +548,12 @@ function draw() {
     content = h('div.host',
       topBar(),
       h('main.stage', { key: `stage-${engine.phase}` }, stage),
-      playerStrip(),
+      engine.phase === 'lobby' ? houseRules() : playerStrip(),
       ui.settings ? settingsModal() : null,
       ui.kickId ? kickModal() : null,
       ui.variantFor ? variantModal() : null);
   }
+  document.body.classList.toggle('in-lobby', ui.screen === 'room' && engine?.phase === 'lobby');
   render(app, h('div.letterbox', content));
   requestAnimationFrame(fitStage);
 }

@@ -6,7 +6,7 @@ Couch party games in the browser. Open the **Host** on a TV or laptop, scan the 
 
 **Games included** (the TV remembers which questions and prompts it has used, so you won't see repeats until a game's pool runs out)
 
-**Game roulette and auto-host (on by default):** like a party board game, the night runs itself. Shortly after people join, a roulette reel of games spins on the TV and lands on the next one (weighted toward games the room has played least, never the one just played, in a random mode), then it starts after a 10-second countdown. After each game's podium it spins again. The VIP's phone (or the TV) can **Start now**, ask for **something else**, or say **I'll pick**, which pauses the auto-host until the next game is played. With the auto-host off, the 🎰 **Spin** chip in the lobby (or *Spin the wheel* on the VIP's phone) spins on demand.
+**Game roulette and auto-host (on by default):** like a party board game, the night runs itself. Shortly after people join, a roulette reel of games spins on the TV and lands on the next one (weighted toward games the room has played least, never the one just played, in a random mode), then it starts after a 10-second countdown. After each game's podium it spins again. The VIP's phone (or the TV) can **Start now**, ask for **something else**, or say **I'll pick**, which pauses the auto-host until the next game is played. With the auto-host off, the 🎰 **Surprise me** button in the lobby (or *Spin the wheel* on the VIP's phone) spins on demand.
 
 **Medals:** every game hands out gold, silver and bronze to the top three scores (ties share). The *Tonight so far* table ranks by golds, then silvers, then bronzes, then points.
 
@@ -29,7 +29,7 @@ Games with more than one mode show a mode picker when you tap them on the TV (or
 | 🧠 **Trivia Dash** | 1–10 | 8 quick multiple-choice questions from a 131-question bank. Right answers score 500, plus up to 500 more for speed. Modes: Classic, Lightning (12 questions, 8 s), Survival (one wrong answer and you're out). |
 | 🔠 **Backronyms** | 3–10 | The TV shows a theme and letters ("A breakfast cereal: B · F · T"). Everyone writes a phrase with those first letters, then votes for the best one. Modes: Classic (3–4 letters), Big words (4–5 letters). |
 
-**Answer time:** if the timers feel rushed, pick **Short, Normal, Long (×1.5), Extra long (×2) or No rush (×3)** beside "Pick a game" in the lobby. It stretches every phase where players type, draw, pick or vote (for example, Fake Facts gives 60 s to write a lie on Normal and 90 s on Long). Reveals and Fast Fingers' reflex rounds keep their pace. The TV remembers the choice. Rounds still end early once everyone has answered.
+**Answer time:** if the timers feel rushed, pick **Short, Normal, Long (×1.5), Extra long (×2) or No rush (×3)** under **House rules** at the bottom of the lobby (click to cycle). It stretches every phase where players type, draw, pick or vote (for example, Fake Facts gives 60 s to write a lie on Normal and 90 s on Long). Reveals and Fast Fingers' reflex rounds keep their pace. The TV remembers the choice. Rounds still end early once everyone has answered.
 
 | Fake Facts reveal | Doodle Dupes live previews | Phone controller |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ import { h } from '../../core/vdom.js';
 import { GameModule } from '../../engine/game-module.js';
 
 export default class MyGame extends GameModule {
-  static meta = { id: 'mygame', title: 'My Game', tagline: 'One line pitch', icon: '🎲', minPlayers: 2, maxPlayers: 10 };
+  static meta = { id: 'mygame', category: 'create', title: 'My Game', tagline: 'One line pitch', icon: '🎲', minPlayers: 2, maxPlayers: 10 };
 
   onStart() { this.taps = new Map(); this.setPhase('play', 20000, () => this.ctx.end()); }
 
@@ -165,7 +165,7 @@ export default class MyGame extends GameModule {
 }
 ```
 
-2. Register it in `js/games/index.js`. That's it: the lobby card, VIP picker, scoring and podium come from the shell.
+2. Register it in `js/games/index.js`. That's it: the lobby card, VIP picker, scoring and podium come from the shell. `category` picks the lobby shelf (`quick`, `create` or `social`, see `js/games/categories.js`).
 
 The `ctx` API: `players()`, `activePlayers()`, `player(id)`, `addPoints(id, n)`, `gameScores()`, `setTimeout(fn, ms)`, `clearTimers()`, `now()`, `rtt(id)`, `update(urgent?)`, `sfx(name)`, `announce(text)` and `end()`. Widget descriptor fields are documented in `js/controller/widgets.js`.
 

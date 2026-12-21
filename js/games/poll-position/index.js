@@ -14,7 +14,7 @@ const T = { intro: 3500, answer: 30000, reveal: 8000, scores: 4500 };
 const PTS = [1000, 400, 100]; // by how far off the guess was
 
 export default class PollPosition extends GameModule {
-  static meta = { id: 'poll', title: 'Poll Position', tagline: 'Answer yes or no, then guess how many said yes.', icon: '📊', minPlayers: 3, maxPlayers: 10,
+  static meta = { id: 'poll', category: 'social', title: 'Poll Position', tagline: 'Answer yes or no, then guess how many said yes.', icon: '📊', minPlayers: 3, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Secret ballot', desc: 'Answers stay anonymous. Only the count is shown.' },
       { id: 'open', label: 'Open book', desc: 'The TV shows who said yes and who said no.' },

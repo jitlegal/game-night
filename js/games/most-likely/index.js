@@ -16,7 +16,7 @@ const T = { intro: 3500, answer: 20000, reveal: 7000, scores: 4500 };
 const MAJORITY_PTS = 1000;
 
 export default class MostLikely extends GameModule {
-  static meta = { id: 'mostlikely', title: 'Most Likely To', tagline: 'Vote for a friend. Side with the majority.', icon: '👉', minPlayers: 3, maxPlayers: 10,
+  static meta = { id: 'mostlikely', category: 'social', title: 'Most Likely To', tagline: 'Vote for a friend. Side with the majority.', icon: '👉', minPlayers: 3, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Most likely to', desc: 'Who is most likely to...? Vote for a player.' },
       { id: 'wyr', label: 'Would you rather', desc: 'Pick one of two options. Score by picking what the room picks.' },

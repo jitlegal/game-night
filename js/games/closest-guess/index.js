@@ -28,7 +28,7 @@ export function parseGuess(raw) {
 export const fmt = (n) => (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { maximumFractionDigits: 3 }));
 
 export default class ClosestGuess extends GameModule {
-  static meta = { id: 'closest', title: 'Closest Guess', tagline: 'Estimate the number, beat the room', icon: '🎯', minPlayers: 1, maxPlayers: 10,
+  static meta = { id: 'closest', category: 'quick', title: 'Closest Guess', tagline: 'Estimate the number, beat the room', icon: '🎯', minPlayers: 1, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Classic', desc: 'Five questions about all kinds of numbers.' },
       { id: 'years', label: 'Time travel', desc: 'Five "what year was it?" questions. Every year off counts.' },

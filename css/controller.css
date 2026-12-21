@@ -129,3 +129,14 @@
 .w-options.big .w-option.colored { min-height: 84px; }
 .w-star { font-size: 1.2em; font-weight: 800; margin: 0.2em 0 0.4em; animation: star-pop .6s ease both; }
 @keyframes star-pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+
+/* Menu lists (the VIP's game picker): big icon instead of a letter, a player-count badge, group headings */
+.w-options.menu { gap: 0.5em; }
+.w-option-group { font-size: 0.8em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); margin: 0.7em 0 0.1em 0.2em; }
+.w-option-group:first-child { margin-top: 0; }
+.w-option-icon { font-size: 1.6em; width: 1.6em; height: 1.6em; display: grid; place-items: center; flex: none; background: var(--panel-strong); border-radius: 12px; line-height: 1; }
+.w-options.menu .w-option-body { flex: 1; min-width: 0; }
+.w-options.menu .w-option-note { opacity: 0.9; color: var(--accent); }
+.w-options.menu .w-option:disabled .w-option-note { color: inherit; }
+.w-option-badge { flex: none; align-self: flex-start; font-size: 0.72em; font-weight: 800; white-space: nowrap; background: var(--panel-strong); border-radius: 999px; padding: 0.25em 0.6em; }
+.w-option.chosen .w-option-icon, .w-option.chosen .w-option-badge { background: rgba(0, 0, 0, 0.12); }

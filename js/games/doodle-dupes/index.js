@@ -16,7 +16,7 @@ const T = { intro: 3500, draw: 90000, grace: 1500, caption: 45000, vote: 25000, 
 const MAX_PREVIEW_STROKES = 600;
 
 export default class DoodleDupes extends GameModule {
-  static meta = { id: 'doodle', title: 'Doodle Dupes', tagline: 'Draw it badly. Name it wrongly.', icon: '🎨', minPlayers: 2, maxPlayers: 10,
+  static meta = { id: 'doodle', category: 'create', title: 'Doodle Dupes', tagline: 'Draw it badly. Name it wrongly.', icon: '🎨', minPlayers: 2, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Classic', desc: '90 seconds to draw your secret prompt.' },
       { id: 'speed', label: 'Speed sketch', desc: 'Only 30 seconds to draw. Chaos guaranteed.' },

@@ -87,13 +87,17 @@ export function createWidgets(ctx) {
       v.card ? h('div.w-card', { key: `card-${v.id}` }, h('div.w-card-word', v.card.word),
         v.card.banned?.length || v.card.note ? h('div.w-card-note', v.card.note || '') : null,
         v.card.banned?.length ? h('div.w-card-banned', v.card.banned.map((b) => h('span', { key: b }, b))) : null) : null,
-      h(`div.w-options${v.card ? '.big' : ''}${v.grid ? '.grid' : ''}`, v.options.map((o, i) =>
+      h(`div.w-options${v.card ? '.big' : ''}${v.grid ? '.grid' : ''}${v.menu ? '.menu' : ''}`, v.options.flatMap((o, i) => [
+        // menu lists (the VIP's game picker) can group options under small headings
+        o.group && o.group !== v.options[i - 1]?.group ? h('div.w-option-group', { key: `g-${o.group}` }, o.group) : null,
         h(`button.w-option${s.chosen === o.id ? '.chosen' : ''}${o.color ? '.colored' : ''}`, {
           key: o.id, style: o.color ? { '--opt': o.color } : {}, disabled: !!o.disabled || !!s.pending,
           onclick: () => choose(o),
         },
-        h('span.w-option-letter', String.fromCharCode(65 + i)),
-        h('span.w-option-body', h('span.w-option-label', o.label), o.sub ? h('span.w-option-sub', o.sub) : null, o.note ? h('span.w-option-note', o.note) : null)))),
+        v.menu ? h('span.w-option-icon', o.icon || '•') : h('span.w-option-letter', String.fromCharCode(65 + i)),
+        h('span.w-option-body', h('span.w-option-label', o.label), o.sub ? h('span.w-option-sub', o.sub) : null, o.note ? h('span.w-option-note', o.note) : null),
+        o.badge ? h('span.w-option-badge', { title: 'Players' }, `👥 ${o.badge}`) : null),
+      ].filter(Boolean))),
       v.deadline ? timer(v.deadline) : null);
   }
 

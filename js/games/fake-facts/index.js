@@ -17,7 +17,7 @@ const T = { intro: 3500, write: 60000, vote: 30000, reveal: 4000, scores: 6000 }
 export function spoken(q) { return q.replace(/_{2,}/g, 'blank'); }
 
 export default class FakeFacts extends GameModule {
-  static meta = { id: 'fakefacts', title: 'Fake Facts', tagline: 'Bluff your friends with believable lies', icon: '🤥', minPlayers: 2, maxPlayers: 10 };
+  static meta = { id: 'fakefacts', category: 'create', title: 'Fake Facts', tagline: 'Bluff your friends with believable lies', icon: '🤥', minPlayers: 2, maxPlayers: 10 };
 
   constructor(ctx) {
     super(ctx);

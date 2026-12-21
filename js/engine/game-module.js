@@ -2,7 +2,7 @@
  * GameModule interface. Every game is one folder under js/games/ exporting a default class
  * shaped like this, registered in js/games/index.js. Extending this base class is optional.
  *
- *   static meta = { id, title, tagline, icon, minPlayers, maxPlayers }
+ *   static meta = { id, category, title, tagline, icon, minPlayers, maxPlayers }   (category: see games/categories.js)
  *   constructor(ctx)                  ctx = engine API (see engine.js makeCtx)
  *   onStart()                         start the first phase; roster = ctx.activePlayers()
  *   onPlayerInput(playerId, action)   return { ok: true } or { ok: false, error: 'shown on the phone' }

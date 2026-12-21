@@ -24,7 +24,7 @@ const BASE = 500;
 const SPEED = 500;
 
 export default class TriviaDash extends GameModule {
-  static meta = { id: 'trivia', title: 'Trivia Dash', tagline: 'Fast answers win. Know it, tap it.', icon: '🧠', minPlayers: 1, maxPlayers: 10,
+  static meta = { id: 'trivia', category: 'quick', title: 'Trivia Dash', tagline: 'Fast answers win. Know it, tap it.', icon: '🧠', minPlayers: 1, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Classic', desc: 'Eight questions. Fast right answers score more.' },
       { id: 'lightning', label: 'Lightning', desc: 'Twelve questions, eight seconds each.' },

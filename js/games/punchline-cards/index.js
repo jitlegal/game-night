@@ -19,7 +19,7 @@ const VOTE_PTS = 500;
 const T = { intro: 4500, pick: 40000, judge: 40000, winner: 6500, scores: 5000 };
 
 export default class PunchlineCards extends GameModule {
-  static meta = { id: 'punchline', title: 'Punchline Cards', tagline: 'Play your funniest card. The judge picks a winner.', icon: '🃏', minPlayers: 3, maxPlayers: 10,
+  static meta = { id: 'punchline', category: 'create', title: 'Punchline Cards', tagline: 'Play your funniest card. The judge picks a winner.', icon: '🃏', minPlayers: 3, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Rotating judge', desc: 'A different player judges each round and picks the funniest card.' },
       { id: 'room', label: 'Room votes', desc: 'No judge. Everyone plays, everyone votes. 500 points per vote.' },
