@@ -72,6 +72,10 @@ export default class FakeFacts extends GameModule {
 
   /* ----------------------------------------------------------- input */
 
+  pending() {
+    const set = this.phase === 'write' ? this.bluff?.lies : this.phase === 'vote' ? this.bluff?.votes : null;
+    return set ? this.ctx.activePlayers().filter((p) => !set.has(p.id)).map((p) => p.id) : null;
+  }
   everyone(set) { return this.ctx.activePlayers().every((p) => set.has(p.id)); }
 
   onPlayerInput(pid, a) {

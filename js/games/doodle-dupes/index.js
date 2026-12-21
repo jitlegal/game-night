@@ -54,6 +54,8 @@ export default class DoodleDupes extends GameModule {
     this.buildQueue();
   }
 
+  isFinal() { return this.idx >= (this.queue?.length || 0) - 1; }
+
   buildQueue() {
     this.queue = shuffle(this.artists.filter((pid) => this.strokesOf(pid).length > 0));
     this.idx = -1;
@@ -71,6 +73,11 @@ export default class DoodleDupes extends GameModule {
   }
 
   guessers() { return this.ctx.activePlayers().filter((p) => p.id !== this.artist); }
+  pending() {
+    if (this.phase === 'draw') return this.artists.filter((pid) => this.ctx.isConnected(pid) && !this.final.has(pid));
+    const set = this.phase === 'caption' ? this.bluff?.lies : this.phase === 'vote' ? this.bluff?.votes : null;
+    return set ? this.guessers().filter((p) => !set.has(p.id)).map((p) => p.id) : null;
+  }
   allDone(set) { const g = this.guessers(); return g.length > 0 && g.every((p) => set.has(p.id)); }
 
   startVote() { this.bluff.buildOptions(); this.setPhase('vote', this.answerMs(T.vote), () => this.startReveal()); }

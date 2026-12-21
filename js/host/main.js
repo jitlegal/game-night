@@ -23,6 +23,26 @@ const ANSWER_TIMES = [
   [3, 'No rush'],
 ];
 const AUTOPILOT_KEY = 'gn-autopilot';
+const CAPTIONS_KEY = 'gn-captions';
+/** On-screen captions of what the announcer says: on unless this TV turned them off. */
+let captionsOn = (() => { try { return localStorage.getItem(CAPTIONS_KEY) !== 'off'; } catch { return true; } })();
+let captionTimer = null;
+function showCaption(text) {
+  let el = document.getElementById('captions');
+  if (!el) { el = document.createElement('div'); el.id = 'captions'; el.setAttribute('aria-live', 'polite'); document.body.append(el); }
+  if (!captionsOn || !text) { el.classList.remove('show'); return; }
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(captionTimer);
+  // Long enough to read: about a third of a second per word, at least three seconds.
+  captionTimer = setTimeout(() => el.classList.remove('show'), Math.max(3000, text.split(/\s+/).length * 340 + 1200));
+}
+function setCaptions(on) {
+  captionsOn = on;
+  try { localStorage.setItem(CAPTIONS_KEY, on ? 'on' : 'off'); } catch { /* ignore */ }
+  if (!on) showCaption('');
+  draw();
+}
 /** Auto-host is on unless this TV turned it off. */
 function loadAutopilot() { try { return localStorage.getItem(AUTOPILOT_KEY) !== 'off'; } catch { return true; } }
 function setAutopilot(on) {
@@ -123,7 +143,7 @@ async function openRoom() {
   server.attach(transport);
   transport.onStatus = (s) => { ui.signaling = s; draw(); };
 
-  engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => announcer.say(t), prefetch: (t) => announcer.prefetch(t), onRender: draw, onChange: saveSession });
+  engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => { announcer.say(t); showCaption(t); }, prefetch: (t) => announcer.prefetch(t), onRender: draw, onChange: saveSession });
   engine.answerScale = loadAnswerScale();
   engine.setAutopilot(loadAutopilot());
   if (announcer.settings.mode === 'kokoro') announcer.warmup();
@@ -289,7 +309,10 @@ function announcerSection() {
           announcer.browserVoices().map((v, i) => h('option', { key: v.name, value: v.name, selected: (f.browserVoice || announcer.browserVoices()[0]?.name) === v.name }, `${v.name}${i === 0 ? ' (best match)' : ''}`)))),
       h('p.hint', "Built-in voices come from this device and browser, and many sound robotic. Voices named Natural or Online (Edge), Google (Chrome), or Premium/Enhanced (Mac, Settings → Accessibility → Spoken Content) sound best. The Natural voice option sounds far better."))
       : null,
-    f.mode === 'elevenlabs' && announcer.charsUsed ? h('p.hint', `ElevenLabs characters used this session: ${announcer.charsUsed}`) : null,
+    h('label.check', h('input', { type: 'checkbox', checked: captionsOn, onchange: (e) => setCaptions(e.target.checked) }),
+      h('span', 'Show captions on the TV (what the announcer says, also handy with the sound off)')),
+    f.mode === 'kokoro' && announcer.lastError && announcer.kokoroReady ? h('p.hint', `⚠ The natural voice hit an error, so the built-in voice filled in: ${announcer.lastError}`) : null,
+        f.mode === 'elevenlabs' && announcer.charsUsed ? h('p.hint', `ElevenLabs characters used this session: ${announcer.charsUsed}`) : null,
     ui.annStatus ? h('p.status-line', ui.annStatus)
       : f.mode === 'elevenlabs' && announcer.lastError ? h('p.status-line', `⚠ Last ElevenLabs error, so the built-in voice filled in: ${friendlyElevenError(announcer.lastError)}`) : null,
     h('div.modal-actions.left',

@@ -191,3 +191,27 @@ test('Auto-host picks, starts and moves on to a different game; the VIP can take
     assert.equal(s.engine.phase, 'lobby');
   } finally { s.engine.setAutopilot(false); s.teardown(); }
 });
+
+test('the announcer narrates answer phases: waiting on, time warnings, everyone in, the leader', async () => {
+  const s = setup(4);
+  try {
+    await waitFor(() => s.server.connected().length === 4);
+    s.bots.forEach((b) => { b.idle = true; });
+    s.engine.startGame('fakefacts');
+    const g = s.engine.mod;
+    await waitFor(() => g.phase === 'write');
+    const ids = s.server.connected().map((p) => p.id);
+    const late = g.ctx.player(ids[3]).name;
+    await sleep(400); // call-outs wait until the phase is a few seconds old
+    for (const [i, id] of ids.slice(0, 3).entries()) assert.ok(s.engine.handleAction(id, { type: 'submit', id: g.inputId('lie'), text: `made up thing ${i}` }).ok);
+    assert.ok(s.lines.some((l) => l.includes(late) && /waiting on|except|No pressure/.test(l)), JSON.stringify(s.lines));
+    await waitFor(() => s.lines.some((l) => /^Ten seconds/.test(l)), 20000);
+    assert.match(s.lines.find((l) => /^Ten seconds/.test(l)), new RegExp(`Come on, ${late}!`));
+    await waitFor(() => g.phase === 'vote', 20000);
+    const truth = g.bluff.options.find((o) => o.truth).id;
+    for (const id of ids) s.engine.handleAction(id, { type: 'choose', id: g.inputId('vote'), choice: truth });
+    assert.ok(s.lines.some((l) => /Everyone's in|That's everybody|All in|Everybody locked in/.test(l)), JSON.stringify(s.lines));
+    await waitFor(() => g.phase === 'scores', 20000);
+    assert.ok(s.lines.some((l) => /tied for the lead|tie at the top|takes the lead|first place|New leader/.test(l)), JSON.stringify(s.lines));
+  } finally { s.teardown(); }
+});

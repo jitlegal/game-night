@@ -45,7 +45,8 @@ export class Bot {
     });
     this.done = new Set();
     this.timers = new Set();
-    this.client.on('view', (v) => this.think(v));
+    this.idle = false; // idle bots stay connected but never answer (tests drive their input)
+    this.client.on('view', (v) => { if (!this.idle) this.think(v); });
   }
 
   start() { this.client.start(); return this; }

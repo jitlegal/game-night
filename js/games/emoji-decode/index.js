@@ -114,6 +114,7 @@ export default class EmojiDecode extends GameModule {
     this.ctx.sfx('reveal');
     const first = [...this.solved].sort((a, b) => a[1] - b[1])[0];
     this.say(`It's ${this.q.a}! ${first ? `First to crack it: ${this.names([first[0]])}.` : 'Nobody got that one.'}`);
+    if (this.round % 3 === 0) this.recap();
     this.setPhase('reveal', T.reveal, () => this.nextRound());
   }
 
@@ -135,6 +136,10 @@ export default class EmojiDecode extends GameModule {
     return { ok: true };
   }
 
+  pending() {
+    if (this.phase !== 'answer') return null;
+    return this.ctx.activePlayers().filter((p) => !this.solved.has(p.id) && (this.tries.get(p.id) || 0) < MAX_TRIES).map((p) => p.id);
+  }
   everyone() {
     const a = this.ctx.activePlayers();
     return a.length > 0 && a.every((p) => this.solved.has(p.id) || (this.tries.get(p.id) || 0) >= MAX_TRIES);

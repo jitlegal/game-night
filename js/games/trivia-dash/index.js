@@ -46,13 +46,16 @@ export default class TriviaDash extends GameModule {
   onStart() {
     const names = this.ctx.activePlayers().map((p) => p.name);
     // In the order they'll be needed: first question and answer, the winner lines, then the rest.
-    const qa = this.qs.flatMap((q) => [q.q, `It's ${q.a}!`]);
+    const qa = this.qs.flatMap((q) => [q.q, ...(this.readOptions ? [this.optionsLine(q)] : []), `It's ${q.a}!`]);
     this.prefetch([...qa.slice(0, 2), 'Nobody got that one.', ...names.map((n) => `Fastest right answer: ${n}.`), ...qa.slice(2)]);
     this.say({ classic: 'Eight questions. Right answers score, fast answers score more!', lightning: 'Lightning round! Twelve questions, eight seconds each. Go go go!', survival: 'Survival mode! One wrong answer and you are out.' }[this.mode]);
     this.setPhase('intro', T.intro, () => this.nextRound());
   }
 
   get rounds() { return this.cfg.rounds; }
+  /** Lightning rounds are too short to read the options aloud. */
+  get readOptions() { return this.mode !== 'lightning'; }
+  optionsLine(q) { const o = q.options.map((x) => x.label.replace(/\s*\([^)]*\)/g, '')); return `Is it ${o.slice(0, -1).join(', ')}, or ${o.at(-1)}?`; }
   get mult() { return this.mode !== 'survival' && this.round === this.rounds ? 2 : 1; }
   alive() { return this.ctx.activePlayers().filter((p) => !this.out.has(p.id)); }
   get inputId() { return `td-${this.round}`; }
@@ -68,7 +71,7 @@ export default class TriviaDash extends GameModule {
     this.knocked = [];
     this.startAt = this.ctx.now();
     this.answerLen = this.answerMs(this.cfg.answer);
-    this.say(`${this.mult > 1 ? 'Last question, double points! ' : ''}${this.q.q}`);
+    this.say(`${this.mult > 1 ? 'Last question, double points! ' : ''}${this.q.q}${this.readOptions ? ` ${this.optionsLine(this.q)}` : ''}`);
     this.setPhase('answer', this.answerLen, () => this.reveal());
   }
 
@@ -95,6 +98,7 @@ export default class TriviaDash extends GameModule {
     else this.say(`It's ${ans}! Fastest right answer: ${this.names([fastest])}.`);
     if (this.knocked.length) this.say(`Knocked out: ${this.names(this.knocked)}.`);
     else if (this.mode === 'survival' && !right.length) this.say('Everyone missed, so everyone survives!');
+    if (this.mode !== 'survival' && this.round % 3 === 0) this.recap();
     this.setPhase('reveal', T.reveal, () => this.nextRound());
   }
 
@@ -119,6 +123,7 @@ export default class TriviaDash extends GameModule {
     return { ok: true };
   }
 
+  pending() { return this.phase === 'answer' ? this.alive().filter((p) => !this.answers.has(p.id)).map((p) => p.id) : null; }
   everyone() { const a = this.alive(); return a.length > 0 && a.every((p) => this.answers.has(p.id)); }
   onPlayerDrop() { if (this.phase === 'answer' && this.everyone()) this.reveal(); }
 

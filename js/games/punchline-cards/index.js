@@ -152,6 +152,12 @@ export default class PunchlineCards extends GameModule {
   }
 
   /** Room votes: who can vote (anyone with someone else's card to vote for). */
+  pending() {
+    if (this.phase === 'pick') return this.players().filter((p) => !this.picks.has(p.id)).map((p) => p.id);
+    if (this.phase === 'vote') return this.voters().filter((p) => !this.votes.has(p.id)).map((p) => p.id);
+    if (this.phase === 'judge') return this.ctx.isConnected(this.judge) ? [this.judge] : [];
+    return null;
+  }
   voters() { return this.ctx.activePlayers().filter((p) => [...this.picks.keys()].some((a) => a !== p.id)); }
 
   onPlayerJoin(pid) { if (this.hands.size) this.dealTo(pid); }

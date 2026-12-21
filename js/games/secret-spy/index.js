@@ -177,6 +177,12 @@ export default class SecretSpy extends GameModule {
     return { ok: false, error: 'Too late!' };
   }
 
+  pending() {
+    const map = this.phase === 'clue' ? this.clues : this.phase === 'vote' ? this.votes : null;
+    if (map) return this.ctx.activePlayers().filter((p) => this.players.includes(p.id) && !map.has(p.id)).map((p) => p.id);
+    if (this.phase === 'guess') return this.guess ? null : [this.spy];
+    return null;
+  }
   all(map) { const a = this.ctx.activePlayers().filter((p) => this.players.includes(p.id)); return a.length > 0 && a.every((p) => map.has(p.id)); }
 
   onPlayerDrop(pid) {

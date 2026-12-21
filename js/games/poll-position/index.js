@@ -82,6 +82,7 @@ export default class PollPosition extends GameModule {
     return { ok: false, error: 'Too late!' };
   }
 
+  pending() { return this.phase === 'answer' ? this.ctx.activePlayers().filter((p) => this.players.includes(p.id) && !this.guesses.has(p.id)).map((p) => p.id) : null; }
   everyone() { const a = this.ctx.activePlayers().filter((p) => this.players.includes(p.id)); return a.length > 0 && a.every((p) => this.guesses.has(p.id)); }
   onPlayerDrop() { if (this.phase === 'answer' && this.everyone()) this.reveal(); }
 

@@ -24,6 +24,8 @@ const PLAY_STALE_MS = 7000;  // a generated sentence that would start this late 
 const COMMON_LINES = [
   ...Array.from({ length: 8 }, (_, i) => `Round ${i + 1}.`), 'Final round, double points!', 'Last question, double points!',
   'Pens down! Now find the truth.', 'Time to vote.', 'What does this mean?', 'Vote for your favorite card!', 'Judge, pick your favorite.',
+  // Live narration during answer phases (see GameModule.setPhase / narrateProgress).
+  'Ten seconds left!', 'Ten seconds!', 'Thirty seconds to go.', "Everyone's in!", "That's everybody!", 'All in. Nice!', 'Everybody locked in!',
 ]; 
 const SETTINGS_VERSION = 3; // v2: the natural Kokoro voice became the default. v3: Piper became the default engine.
 
@@ -268,7 +270,10 @@ class Announcer {
           await this._speakBrowser(item.text);
         }
       } else if (this.kokoroReady) {
-        try { await this._playKokoro(item.text, item.at); } catch (err) { if (err.message !== 'stale') this.lastError = err.message; }
+        try { await this._playKokoro(item.text, item.at); } catch (err) {
+          // A natural-voice failure should never leave the room in silence: say it with the built-in voice.
+          if (err.message !== 'stale') { this.lastError = err.message; if (Date.now() - item.at < STALE_MS) await this._speakBrowser(item.text); }
+        }
       } else {
         await this._speakBrowser(item.text);
       }

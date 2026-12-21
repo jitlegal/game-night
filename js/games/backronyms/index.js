@@ -88,6 +88,11 @@ export default class Backronyms extends GameModule {
     this.setPhase('reveal', T.reveal, () => this.setPhase('scores', T.scores, () => this.nextRound()));
   }
 
+  pending() {
+    if (this.phase === 'write') return this.ctx.activePlayers().filter((p) => !this.entries.has(p.id)).map((p) => p.id);
+    if (this.phase === 'vote') return this.voters().filter((p) => !this.votes.has(p.id)).map((p) => p.id);
+    return null;
+  }
   voters() { return this.ctx.activePlayers().filter((p) => this.options?.some((o) => o.pid !== p.id)); }
 
   onPlayerInput(pid, a) {

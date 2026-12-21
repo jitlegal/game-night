@@ -315,6 +315,7 @@ export default class FastFingers extends GameModule {
     else if (k === 'clock') this.say(winners[0].off === 0 ? `${who} stopped it at exactly ten seconds. Incredible!` : `${who} stopped it at ${(winners[0].elapsed / 1000).toFixed(2)} seconds. Closest to ten!`);
     else if (k === 'draw') this.say(`Fastest hand in the room: ${this.names(winners.map((r) => r.pid))}, in ${winners[0].ms} milliseconds!${jumped.length ? ` And ${this.names(jumped.map((r) => r.pid))} jumped the gun.` : ''}`);
     else this.say(`${this.names(winners.map((r) => r.pid))} mashed ${winners[0].taps} times! Unstoppable.`);
+    if (this.r % 2 === 1 && this.r < this.rounds.length - 1) this.recap();
     this.setPhase('result', 4500, () => this.nextRound());
   }
 

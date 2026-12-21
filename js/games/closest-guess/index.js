@@ -95,6 +95,7 @@ export default class ClosestGuess extends GameModule {
     return { ok: true };
   }
 
+  pending() { return this.phase === 'guess' ? this.ctx.activePlayers().filter((p) => !this.guesses.has(p.id)).map((p) => p.id) : null; }
   everyone() { const a = this.ctx.activePlayers(); return a.length > 0 && a.every((p) => this.guesses.has(p.id)); }
   onPlayerDrop() { if (this.phase === 'guess' && this.everyone()) this.reveal(); }
 

@@ -14,6 +14,13 @@
  * View descriptor widget types: wait | text | choices | draw | tap | results (see controller/widgets.js).
  * Common descriptor fields: title, deadline (host time ms), haptic {id, pattern}.
  */
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+/** Phases at least this long get live narration (time warnings, "waiting on", "everyone's in"). */
+export const NARRATE_MIN_MS = 20000;
+export const ALL_IN_LINES = ["Everyone's in!", "That's everybody!", 'All in. Nice!', 'Everybody locked in!'];
+export const NARRATION_LINES = ['Ten seconds left!', 'Ten seconds!', 'Thirty seconds to go.', ...ALL_IN_LINES];
+
 export class GameModule {
   static meta = { id: 'base', title: 'Base', tagline: '', icon: '🎲', minPlayers: 1, maxPlayers: 10 };
   constructor(ctx) { this.ctx = ctx; }
@@ -41,13 +48,80 @@ export class GameModule {
     return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`;
   }
 
-  /** Helper used by all three games: switch phase, set the deadline, arm the timer. */
+  /**
+   * Ids of the players the current phase is still waiting on, or null when nobody has to act
+   * (intro, reveal, scores). Games override this; it drives the announcer's live narration.
+   */
+  pending() { return null; }
+
+  /** Live narration after each accepted input: "Just waiting on Ben!", then "Everyone's in!". */
+  narrateProgress() {
+    if (!this._narrate || this._narrate.id !== this.phaseId) return;
+    const n = this._narrate;
+    const left = this.pending();
+    if (!left) return;
+    const now = this.ctx.now();
+    const msLeft = this.deadline ? this.deadline - now : Infinity;
+    // Cooldowns keep it to the odd line: a busy room hears one call-out every few seconds at most.
+    const quiet = (ms) => now - (this._lastCall || -Infinity) > this.ctx.scale(ms);
+    if (!left.length) {
+      if (!n.allIn && n.roster >= 3 && msLeft > this.ctx.scale(4000) && quiet(4000) && now - (this._lastAllIn || -Infinity) > this.ctx.scale(20000)) {
+        n.allIn = true; this._lastCall = this._lastAllIn = now; this.say(pick(ALL_IN_LINES));
+      }
+      return;
+    }
+    const elapsed = now - n.start;
+    if (left.length === 1 && !n.waiting && n.roster >= 3 && elapsed > this.ctx.scale(6000) && msLeft > this.ctx.scale(12000) && quiet(15000)) {
+      n.waiting = true;
+      const name = this.ctx.player(left[0])?.name;
+      if (name) { this._lastCall = now; this.say(pick([`Just waiting on ${name}!`, `Everyone's in except ${name}.`, `No pressure, ${name}!`])); }
+    }
+  }
+
+  /** Spoken standings after a round: who took the lead, or who is still out in front. */
+  recap() {
+    if (this.isFinal ? this.isFinal() : this.mult > 1) return; // the winner line follows the final round
+    const s = (this.ctx.gameScores?.() || []).filter((x) => x.score > 0);
+    if (!s.length) return;
+    const top = s.filter((x) => x.score === s[0].score);
+    const key = top.map((x) => x.id).sort().join('|');
+    const changed = key !== this._leaderKey;
+    this._leaderKey = key;
+    const names = this.names(top.map((x) => x.id));
+    if (top.length > 1) {
+      const way = ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][top.length] || 'big';
+      if (changed) this.say(top.length === 2 ? `${names} are tied for the lead!` : `It's a ${way}-way tie at the top!`);
+      return;
+    }
+    if (changed) this.say(pick([`${names} takes the lead!`, `${names} jumps into first place!`, `New leader: ${names}!`]));
+    else if (s[1] && s[0].score - s[1].score <= 300) this.say(`${names} is still on top, but ${this.names([s[1].id])} is right behind!`);
+    else if (Math.random() < 0.5) this.say(pick([`${names} is still out in front.`, `${names} holds on to first place.`]));
+  }
+
+  /** Helper used by every game: switch phase, set the deadline, arm the timer. */
   setPhase(name, ms, next) {
     this.ctx.clearTimers();
     this.phase = name;
     this.phaseId = (this.phaseId || 0) + 1;
     this.deadline = ms ? this.ctx.now() + this.ctx.scale(ms) : null;
     if (ms && next) this.ctx.setTimeout(next, ms);
+    this._narrate = null;
+    if (ms >= NARRATE_MIN_MS && next) {
+      // Checked when the phase starts: games fill in their per-round state before calling setPhase.
+      const id = this.phaseId;
+      this._narrate = { id, start: this.ctx.now(), roster: this.ctx.activePlayers().length, allIn: false, waiting: false };
+      const warn = (at, line) => this.ctx.setTimeout(() => {
+        if (this.phaseId !== id) return;
+        const left = this.pending();
+        if (!left?.length) return;
+        const solo = left.length === 1 && this._narrate.roster >= 3 ? this.ctx.player(left[0])?.name : null;
+        this._lastCall = this.ctx.now();
+        this.say(solo ? `${line} Come on, ${solo}!` : line);
+      }, at);
+      if (ms >= 60000) warn(ms - 30000, 'Thirty seconds to go.');
+      warn(ms - 10000, pick(['Ten seconds left!', 'Ten seconds!']));
+    }
+    if (name === 'scores') this.recap();
     this.ctx.update();
   }
 }

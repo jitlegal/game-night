@@ -254,6 +254,7 @@ export class GameEngine {
     }
     if (this.phase !== 'game' || !this.mod) return { ok: false, error: 'Not now' };
     const res = this._safe(() => this.mod.onPlayerInput(pid, a)) || { ok: false, error: 'Host error' };
+    if (res.ok) this._safe(() => this.mod.narrateProgress?.());
     this.invalidate();
     return res;
   }
@@ -294,6 +295,8 @@ export class GameEngine {
     this.mod = new G(this.makeCtx());
     this.sfx('start');
     this.announce(this.introLine(G, variant));
+    // Live narration names players ("Come on, Ana!"); queued before the game's own lines, so those come first.
+    this.prefetch(this.server.connected().flatMap((p) => [`Come on, ${p.name}!`, `Just waiting on ${p.name}!`, `${p.name} takes the lead!`]));
     this._safe(() => this.mod.onStart());
     this.invalidate();
     return { ok: true };

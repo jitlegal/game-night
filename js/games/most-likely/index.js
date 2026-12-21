@@ -91,6 +91,7 @@ export default class MostLikely extends GameModule {
     return { ok: true };
   }
 
+  pending() { return this.phase === 'answer' ? this.ctx.activePlayers().filter((p) => !this.votes.has(p.id)).map((p) => p.id) : null; }
   everyone() { const a = this.ctx.activePlayers(); return a.length > 0 && a.every((p) => this.votes.has(p.id)); }
   onPlayerDrop() { if (this.phase === 'answer' && this.everyone()) this.reveal(); }
 
