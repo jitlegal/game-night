@@ -12,4 +12,4 @@ import EmojiDecode from './emoji-decode/index.js';
 import PollPosition from './poll-position/index.js';
 import WordRush from './word-rush/index.js';
 
-export const GAMES = [FakeFacts, TriviaDash, FastFingers, DoodleDupes, Backronyms, PunchlineCards, SecretSpy, MostLikely, PollPosition, EmojiDecode, ClosestGuess, WordRush];
+export const GAMES = [TriviaDash, FastFingers, EmojiDecode, ClosestGuess, FakeFacts, DoodleDupes, Backronyms, PunchlineCards, MostLikely, PollPosition, SecretSpy, WordRush];

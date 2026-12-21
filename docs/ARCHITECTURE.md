@@ -61,7 +61,7 @@ All text reaches the DOM as text nodes, never through `innerHTML`.
 
 ```js
 class MyGame {
-  static meta = { id, title, tagline, icon, minPlayers, maxPlayers };
+  static meta = { id, category, title, tagline, icon, minPlayers, maxPlayers };
   constructor(ctx) {}
   onStart() {}
   onPlayerInput(playerId, action) {}   // -> {ok} | {ok:false, error}

@@ -92,7 +92,7 @@ const CLAIM_SLACK_MS = 120;
 const placePoints = (better) => PLACE_POINTS[better] ?? TAKE_PART;
 
 export default class FastFingers extends GameModule {
-  static meta = { id: 'fastfingers', title: 'Fast Fingers', tagline: 'Five rounds of reflexes, sums and timing', icon: '⚡', minPlayers: 1, maxPlayers: 10,
+  static meta = { id: 'fastfingers', category: 'quick', title: 'Fast Fingers', tagline: 'Five rounds of reflexes, sums and timing', icon: '⚡', minPlayers: 1, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Classic mix', desc: 'Quick Draw, Button Mash, Quick Math, Stop the Clock and Odd One Out.' },
       { id: 'brains', label: 'Brain sprint', desc: 'Six rounds of Quick Math and Odd One Out. Sharp eyes, quick sums.' },

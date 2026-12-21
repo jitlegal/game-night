@@ -33,39 +33,9 @@
 .player-strip.crowd .strip-name { display: none; }
 
 /* Lobby */
-.lobby { height: 100%; display: grid; grid-template-columns: 34% 1fr; gap: 2em; align-items: center; }
-.join-card { background: var(--panel); border: 2px solid var(--line); border-radius: 28px; padding: 1.1em 1.4em; display: flex; flex-direction: column; align-items: center; gap: 0.8em; text-align: center; }
-.join-card h2 { font-size: 1.6em; }
-.qr { width: 100%; max-width: 12.5em; aspect-ratio: 1; border-radius: 16px; image-rendering: pixelated; }
-.join-code { display: flex; gap: 0.25em; }
-.join-code span { background: var(--accent); color: #1a1336; font-weight: 900; font-size: 2.2em; width: 1.2em; border-radius: 12px; box-shadow: 0 0.12em 0 #b89400; }
-.join-hint { color: var(--ink-dim); }
-.lobby-main { display: flex; flex-direction: column; gap: 0.9em; }
-.lobby-head { display: flex; align-items: baseline; gap: 1em; }
-.lobby-head h2, .pick-title { font-size: 1.5em; }
-.player-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5em; }
 .player-slot { background: none; border: 0; padding: 0.4em; cursor: pointer; animation: pop-in 0.4s ease; }
 .player-slot.empty { display: grid; place-items: center; cursor: default; }
 .empty-face { width: 1.8em; height: 1.8em; font-size: 1.9em; border-radius: 50%; border: 3px dashed var(--line); display: grid; place-items: center; color: var(--line); }
-.game-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6em; font-size: 0.8em; }
-.game-card {
-  text-align: left; display: flex; flex-direction: column; gap: 0.2em; padding: 0.8em 1em; border-radius: 22px; cursor: pointer;
-  border: 0; color: #1a1336; box-shadow: 0 0.35em 0 rgba(0,0,0,0.35); transition: transform 0.15s;
-}
-.game-card:hover:not(:disabled) { transform: translateY(-0.2em) rotate(-1deg); }
-.game-card:disabled { filter: grayscale(0.7); opacity: 0.55; cursor: not-allowed; }
-.game-fakefacts { background: linear-gradient(135deg, #ffd60a, #ff9f1c); }
-.game-fastfingers { background: linear-gradient(135deg, #ff8fab, #ff4d6d); }
-.game-doodle { background: linear-gradient(135deg, #72efdd, #2ec4b6); }
-.game-mostlikely { background: linear-gradient(135deg, #a5b4fc, #8338ec); }
-.game-secretspy { background: linear-gradient(135deg, #475569, #ef476f); }
-.game-closest { background: linear-gradient(135deg, #bef264, #06d6a0); }
-.game-trivia { background: linear-gradient(135deg, #93c5fd, #3a86ff); }
-.game-backronyms { background: linear-gradient(135deg, #fdba74, #f97316); }
-.game-card-icon { font-size: 1.7em; line-height: 1; }
-.game-card-title { font-weight: 900; font-size: 1.35em; }
-.game-card-tag { font-size: 0.9em; }
-.game-card-note { font-size: 0.8em; font-weight: 800; opacity: 0.7; margin-top: auto; }
 
 /* Game frame */
 .game { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
@@ -202,12 +172,6 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .modal-actions.left { justify-content: flex-start; }
 
 /* lobby: answer-time picker beside "Pick a game" */
-.pick-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; flex-wrap: wrap; }
-.answer-time { display: flex; align-items: center; gap: 0.5em; font-size: 0.8em; }
-.answer-time-label { color: var(--ink-dim); font-weight: 700; white-space: nowrap; }
-.answer-time-opts { display: flex; gap: 0.35em; }
-.answer-time .chip { font: inherit; font-weight: 700; color: var(--ink); background: transparent; border: 2px solid var(--line); border-radius: 999px; padding: 0.3em 0.8em; cursor: pointer; white-space: nowrap; }
-.answer-time .chip.on { background: var(--accent, #ffd60a); border-color: var(--accent, #ffd60a); color: #1a1035; }
 
 /* Fast Fingers: new round kinds */
 .qd-intro { display: flex; flex-direction: column; align-items: center; gap: 0.4em; }
@@ -256,14 +220,12 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .option.td-right .option-text::after { content: ' ✓'; }
 .mr-row.win .mr-label::before { content: '👑 '; }
 .mr-count { font-weight: 800; color: var(--ink-dim); margin-left: 0.4em; white-space: nowrap; flex-shrink: 0; }
-.answer-time .chip { min-height: 2.4em; }
 /* Odd One Out shapes for color-blind players */
 .qd-tile-label .shape { margin-right: 0.3em; }
 
 .start-actions { display: flex; flex-direction: column; align-items: center; gap: 0.8em; }
 
 /* Punchline Cards */
-.game-punchline { background: linear-gradient(135deg, #f5f5f5, #9ca3af); }
 .pc-prompt { background: #111; color: #fff; border-radius: 22px; padding: 1em 1.4em; font-size: 2.1em; font-weight: 900; max-width: 80%; text-align: center; box-shadow: 0 0.25em 0 rgba(0,0,0,0.4); }
 .pc-prompt .blank { border-bottom: 0.1em solid #fff; }
 .pc-prompt .blank.filled { color: var(--accent); border: 0; }
@@ -313,7 +275,6 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .ed-hint { display: flex; align-items: center; gap: 0.8em; font-size: 1.4em; }
 .ed-blanks { font-family: ui-monospace, monospace; font-weight: 800; letter-spacing: 0.12em; white-space: pre; }
 .ed-answer { font-size: 2.6em; font-weight: 900; color: var(--accent); text-align: center; }
-.game-emoji { background: linear-gradient(135deg, #fde68a, #f97316); }
 
 /* Poll Position */
 .pp-count { display: flex; align-items: baseline; gap: 0.4em; }
@@ -328,7 +289,6 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .pp-guess { display: flex; align-items: center; gap: 0.4em; background: var(--panel); border-radius: 999px; padding: 0.25em 0.8em 0.25em 0.3em; animation: slide-up 0.3s ease both; animation-delay: calc(var(--i) * 0.07s); }
 .pp-guess.exact { outline: 0.15em solid var(--good); }
 .pp-num { font-weight: 900; font-size: 1.3em; }
-.game-poll { background: linear-gradient(135deg, #67e8f9, #2563eb); }
 
 /* Auto-host */
 .auto-banner { display: flex; align-items: center; gap: 0.8em; background: linear-gradient(90deg, rgba(255, 209, 102, 0.22), rgba(131, 56, 236, 0.25)); border: 2px solid var(--accent); border-radius: 18px; padding: 0.5em 0.9em; animation: pop-in 0.35s ease both; }
@@ -339,8 +299,6 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .auto-actions { display: flex; gap: 0.4em; }
 .auto-actions .btn { padding: 0.4em 0.8em; font-size: 0.85em; }
 .auto-banner .timer { width: 2.4em; height: 2.4em; font-size: 0.9em; }
-.chip.auto-toggle { margin-left: auto; margin-right: 0.6em; font: inherit; font-size: 0.8em; font-weight: 700; color: var(--ink); background: transparent; border: 2px solid var(--line); border-radius: 999px; padding: 0.3em 0.8em; min-height: 2.4em; cursor: pointer; white-space: nowrap; }
-.chip.auto-toggle.on { border-color: var(--accent); color: var(--accent); }
 .auto-next { text-align: center; }
 
 /* Announcer captions: subtitle-style at the very bottom (briefly over the player strip, not the game). */
@@ -358,7 +316,6 @@ label.check { display: flex; gap: .6em; align-items: flex-start; margin: .8em 0;
 label.check input { width: 1.2em; height: 1.2em; margin-top: .15em; flex: none; }
 
 /* Team play */
-.lobby-teams { display: flex; gap: 0.6em; align-items: center; flex-wrap: wrap; }
 .team-ring { border-radius: 50%; box-shadow: 0 0 0 4px var(--t); }
 .player-slot .team-tag { position: absolute; top: 0; left: calc(50% - 2.4em); font-size: 1.2em; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
 .player-slot { position: relative; }
@@ -401,17 +358,114 @@ label.check input { width: 1.2em; height: 1.2em; margin-top: .15em; flex: none; 
 .reel-card { flex: none; width: 184px; margin: 8px; height: 112px; border-radius: 14px; display: grid; place-items: center; align-content: center; gap: 0.2em; color: #1a1336; background: var(--card-bg, #fff); text-align: center; padding: 0 0.4em; }
 .reel-icon { font-size: 2.4em; line-height: 1; }
 .reel-title { font-weight: 900; font-size: 1.05em; }
-.spin-btn { font-weight: 800; }
 
 /* Medals */
 .strip-medals { font-weight: 800; font-size: 0.9em; white-space: nowrap; }
 .lb-medals { font-weight: 800; min-width: 5em; text-align: right; white-space: nowrap; }
-.game-wordrush { background: linear-gradient(135deg, #ffafcc, #ff4d6d); }
 /* keep the roulette reel and the medal table inside their columns */
-.lobby { grid-template-columns: 34% minmax(0, 1fr); }
-.lobby-main { min-width: 0; }
 .roulette { width: 100%; box-sizing: border-box; min-width: 0; }
 .results { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 .results-side { min-width: 0; width: 100%; }
 .results-side .leaderboard { width: 100%; box-sizing: border-box; padding: 0; }
 .lb-medals { min-width: 0; font-size: 0.85em; }
+
+/* ------------------------------------------------------------------ Lobby (v2)
+   Left: how to join + who is here. Right: the game picker as three labeled shelves,
+   ordered from "any group size" to "needs a crowd", with house rules underneath. */
+.lobby { height: 100%; display: grid; grid-template-columns: 27% minmax(0, 1fr); gap: 1.6em; padding: 0.2em 0 0.2em; box-sizing: border-box; }
+.lobby-side { display: flex; flex-direction: column; gap: 0.8em; min-height: 0; }
+.join-card { background: var(--panel); border: 2px solid var(--line); border-radius: 24px; padding: 0.9em 1em; display: flex; flex-direction: column; align-items: center; gap: 0.55em; text-align: center; }
+.join-card h2 { font-size: 1.3em; }
+.qr { width: 100%; max-width: 8.6em; aspect-ratio: 1; border-radius: 14px; image-rendering: pixelated; }
+.join-code { display: flex; gap: 0.25em; }
+.join-code span { background: var(--accent); color: #1a1336; font-weight: 900; font-size: 1.8em; width: 1.2em; border-radius: 10px; box-shadow: 0 0.12em 0 #b89400; }
+.join-hint { color: var(--ink-dim); font-size: 0.8em; }
+.lobby-players { background: var(--panel); border: 2px solid var(--line); border-radius: 24px; padding: 0.7em 0.8em; display: flex; flex-direction: column; gap: 0.4em; flex: 1; min-height: 0; }
+.lobby-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
+.lobby-head h2 { font-size: 1.2em; }
+.count-pill { background: var(--panel-strong); border-radius: 999px; padding: 0.15em 0.7em; font-weight: 800; font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.player-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.1em 0.3em; }
+.player-slot { padding: 0.2em 0; min-width: 0; }
+.player-slot .avatar { width: 100%; }
+.player-slot .avatar-name { max-width: 100%; font-size: 0.68em; }
+.player-slot .empty-face { width: 1.35em; height: 1.35em; font-size: 1.35em; border-width: 2px; }
+.player-slot .team-tag { left: 0; font-size: 0.9em; }
+.lobby-vip-hint { font-size: 0.72em; margin-top: auto; }
+
+.lobby-main { display: flex; flex-direction: column; gap: 0.7em; min-width: 0; min-height: 0; }
+.pick-head { display: flex; align-items: center; gap: 0.9em; min-height: 2.6em; }
+.pick-title { font-size: 1.6em; white-space: nowrap; }
+.pick-sub { color: var(--ink-dim); font-weight: 600; font-size: 0.9em; }
+.spin-btn { margin-left: auto; font-weight: 800; white-space: nowrap; }
+
+.game-shelves { display: flex; flex-direction: column; gap: 0.75em; flex: 1 0 auto; }
+.game-shelf { display: flex; flex-direction: column; gap: 0.35em; flex: 1 0 auto; }
+.shelf-label { display: flex; align-items: baseline; gap: 0.45em; padding-left: 0.2em; }
+.shelf-icon { font-size: 0.95em; }
+.shelf-name { font-weight: 900; font-size: 0.95em; letter-spacing: 0.04em; text-transform: uppercase; }
+.shelf-blurb { color: var(--ink-dim); font-size: 0.8em; font-weight: 600; }
+.game-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7em; flex: 1 0 auto; }
+
+.game-card {
+  --card: #93c5fd; --card2: #3a86ff;
+  position: relative; text-align: left; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr;
+  column-gap: 0.6em; row-gap: 0.2em; align-items: start; min-height: 5.6em;
+  padding: 0.65em 0.7em 0.6em; border-radius: 20px; cursor: pointer; border: 0; color: #1a1336; font: inherit;
+  background: linear-gradient(135deg, var(--card), var(--card2));
+  box-shadow: 0 0.3em 0 rgba(0, 0, 0, 0.35); transition: transform 0.15s, box-shadow 0.15s, filter 0.2s;
+}
+.game-card:hover:not(:disabled), .game-card:focus-visible { transform: translateY(-0.18em); box-shadow: 0 0.48em 0 rgba(0, 0, 0, 0.35); outline: none; }
+.game-card:focus-visible { box-shadow: 0 0 0 0.18em #fff, 0 0.48em 0 rgba(0, 0, 0, 0.35); }
+.game-card:active:not(:disabled) { transform: translateY(0.1em); box-shadow: 0 0.15em 0 rgba(0, 0, 0, 0.35); }
+.game-card-icon { grid-row: 1 / span 3; font-size: 1.45em; line-height: 1; width: 1.5em; height: 1.5em; display: grid; place-items: center; background: rgba(255, 255, 255, 0.45); border-radius: 0.38em; }
+.game-card-title { font-weight: 900; font-size: 1.05em; line-height: 1.1; }
+.game-card-tag { font-size: 0.72em; font-weight: 600; line-height: 1.25; opacity: 0.85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.game-card-tags { display: flex; gap: 0.3em; flex-wrap: wrap; align-items: center; align-self: end; padding-top: 0.15em; }
+.game-card-players { font-weight: 900; font-size: 0.66em; background: rgba(26, 19, 54, 0.85); color: #fff; border-radius: 999px; padding: 0.18em 0.6em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.game-card-chip { font-size: 0.64em; font-weight: 800; background: rgba(255, 255, 255, 0.5); border-radius: 999px; padding: 0.15em 0.55em; white-space: nowrap; }
+.game-card-unlock { font-size: 0.66em; font-weight: 800; color: var(--accent); white-space: nowrap; }
+/* Locked: same spot, same shape, so the grid never jumps; the card says how many more players it needs. */
+.game-card.locked { background: var(--panel); color: var(--ink-dim); box-shadow: inset 0 0 0 2px var(--line); cursor: not-allowed; }
+.game-card.locked .game-card-icon { background: var(--panel-strong); filter: grayscale(1); opacity: 0.6; }
+.game-card.locked .game-card-title { color: var(--ink); opacity: 0.7; }
+.game-card-players.need { background: var(--panel-strong); color: var(--ink); }
+
+/* Card colors: neighbours on a shelf never share a hue. */
+.game-trivia { --card: #93c5fd; --card2: #3a86ff; }
+.game-fastfingers { --card: #ff8fab; --card2: #ff4d6d; }
+.game-emoji { --card: #fde68a; --card2: #f59e0b; }
+.game-closest { --card: #bef264; --card2: #06d6a0; }
+.game-fakefacts { --card: #ffd60a; --card2: #ff9f1c; }
+.game-doodle { --card: #72efdd; --card2: #2ec4b6; }
+.game-backronyms { --card: #f5b0ff; --card2: #c650e6; }
+.game-punchline { --card: #f5f5f5; --card2: #a3aab8; }
+.game-mostlikely { --card: #a5b4fc; --card2: #8338ec; }
+.game-poll { --card: #67e8f9; --card2: #0ea5e9; }
+.game-secretspy { --card: #cbd5e1; --card2: #7c8aa3; }
+.game-wordrush { --card: #ffafcc; --card2: #ff4d6d; }
+
+/* House rules: settings that apply to every game, as label + value chips. */
+.house-rules { display: flex; align-items: center; justify-content: center; gap: 0.6em; flex-wrap: wrap; padding: 0.5em 1.4em 0.9em; font-size: 0.85em; }
+.house-rules-label { color: var(--ink-dim); font-weight: 800; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.06em; margin-right: 0.2em; }
+.house-rules .lobby-teams { display: contents; }
+.chip.rule-chip { display: inline-flex; align-items: center; gap: 0.45em; font: inherit; color: var(--ink); background: transparent; border: 2px solid var(--line); border-radius: 999px; padding: 0.3em 0.85em; min-height: 2.3em; cursor: pointer; white-space: nowrap; }
+.chip.rule-chip:hover:not(:disabled) { background: var(--panel-strong); }
+.chip.rule-chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.rule-name { font-weight: 600; }
+.rule-val { font-weight: 900; }
+.chip.rule-chip.on { border-color: var(--accent); }
+.chip.rule-chip.on .rule-val { color: var(--accent); }
+.house-rules .hint { font-size: 0.9em; }
+
+/* Lobby banners take the picker header's place */
+.lobby-main .auto-banner { min-height: 2.6em; }
+.lobby-main .roulette { margin: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0.6em; background: radial-gradient(ellipse at center, rgba(255, 214, 10, 0.12), transparent 65%); border: 0; }
+.lobby-main .roulette-title { font-size: 2.2em; }
+.reel-card { background: linear-gradient(135deg, var(--card, #fff), var(--card2, #ddd)); }
+.reel-icon { font-size: 2em; }
+.reel-title { font-size: 0.95em; line-height: 1.1; }
+
+/* In the lobby the bottom row holds house rules, so announcer captions show at the top instead. */
+body.in-lobby #captions { top: 10px; bottom: auto; transform: translate(-50%, -1.5em); }
+body.in-lobby #captions.show { transform: translate(-50%, 0); }
+.variant-classic { font-weight: 600; color: var(--ink-dim); font-size: 0.85em; }

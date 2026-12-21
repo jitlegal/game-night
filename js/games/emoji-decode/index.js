@@ -59,7 +59,7 @@ const POOLS = {
 };
 
 export default class EmojiDecode extends GameModule {
-  static meta = { id: 'emoji', title: 'Emoji Decode', tagline: 'Read the emoji. Name the thing. Fast.', icon: '🔣', minPlayers: 1, maxPlayers: 10,
+  static meta = { id: 'emoji', category: 'quick', title: 'Emoji Decode', tagline: 'Read the emoji. Name the thing. Fast.', icon: '🔣', minPlayers: 1, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Mixed bag', desc: 'Movies, sayings, food and places.' },
       { id: 'movies', label: 'Movie night', desc: 'Every puzzle is a movie.' },

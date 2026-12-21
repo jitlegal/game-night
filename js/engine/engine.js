@@ -5,6 +5,7 @@
 import { TEAMS, MIN_TEAM_PLAYERS, balance, teamTotals, fmt } from './teams.js';
 import { MSG } from '../net/protocol.js';
 import { hostNow } from '../core/util.js';
+import { shelve } from '../games/categories.js';
 
 const FLUSH_MS = 33;
 
@@ -239,8 +240,27 @@ export class GameEngine {
       ...G.meta,
       ok: n >= G.meta.minPlayers && n <= G.meta.maxPlayers,
       teams: G.meta.teamGame ? 'only' : G.meta.teams === false ? 'no' : 'yes',
-      note: n < G.meta.minPlayers ? `Needs ${G.meta.minPlayers}+ players` : n > G.meta.maxPlayers ? `Max ${G.meta.maxPlayers} players` : '',
+      need: Math.max(0, G.meta.minPlayers - n),
+      note: n < G.meta.minPlayers ? `Needs ${G.meta.minPlayers}+ players (${G.meta.minPlayers - n} more)` : n > G.meta.maxPlayers ? `Max ${G.meta.maxPlayers} players` : '',
     }));
+  }
+
+  /**
+   * The VIP phone's game list: playable games first, grouped by shelf, then the ones that need more
+   * players at the bottom, so the list never opens on a wall of grayed-out games.
+   */
+  pickerOptions() {
+    const all = this.gameAvailability();
+    const opt = (g, group) => ({
+      id: g.id, icon: g.icon, label: g.title, sub: g.tagline, group, disabled: !g.ok,
+      badge: g.ok ? `${g.minPlayers}–${g.maxPlayers}` : `${g.minPlayers}+`,
+      note: g.ok ? [g.variants?.length > 1 ? `${g.variants.length} modes` : '', g.teams === 'only' ? 'team game' : ''].filter(Boolean).join(' · ')
+        : g.need ? `${g.need} more ${g.need === 1 ? 'player' : 'players'} to unlock` : g.note,
+    });
+    const out = [];
+    for (const s of shelve(all.filter((g) => g.ok))) out.push(...s.games.map((g) => opt(g, `${s.icon} ${s.label}`)));
+    out.push(...all.filter((g) => !g.ok).sort((a, b) => a.minPlayers - b.minPlayers).map((g) => opt(g, '🔒 Need more players')));
+    return out;
   }
 
   lobbyView(pid, vip) {
@@ -268,7 +288,8 @@ export class GameEngine {
     }
     return {
       type: 'choices', id: `shell:pick:${this.gamesPlayed || 0}`, title: "You're the VIP 👑", prompt: 'Pick a game to start',
-      options: [{ id: 'spin', label: '🎰 Spin the wheel', sub: 'Let fate pick the next game' }, ...this.gameAvailability().map((g) => ({ id: g.id, label: `${g.icon} ${g.title}`, sub: g.tagline, disabled: !g.ok, note: g.note })),
+      menu: true,
+      options: [{ id: 'spin', icon: '🎰', label: 'Spin the wheel', sub: 'Let fate pick the next game' }, ...this.pickerOptions(),
         this.teamsPossible() ? { id: 'teams:toggle', label: this.teamsOn ? '👥 Teams are ON: switch to everyone for themselves' : '👥 Play in teams', sub: this.teamsOn ? 'Two teams, team scores add up' : 'Split into two teams for every game' } : null,
         this.teamsOn && this.teamsPossible() ? { id: 'teams:shuffle', label: '🔀 Shuffle the teams' } : null].filter(Boolean),
     };

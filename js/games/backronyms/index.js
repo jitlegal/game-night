@@ -40,7 +40,7 @@ export function checkPhrase(text, letters) {
 }
 
 export default class Backronyms extends GameModule {
-  static meta = { id: 'backronyms', title: 'Backronyms', tagline: 'Turn random letters into the best phrase', icon: '🔠', minPlayers: 3, maxPlayers: 10,
+  static meta = { id: 'backronyms', category: 'create', title: 'Backronyms', tagline: 'Turn random letters into the best phrase', icon: '🔠', minPlayers: 3, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Classic', desc: 'Three rounds of 3, 3 and 4 letters.' },
       { id: 'big', label: 'Big words', desc: 'Three rounds of 4, 5 and 5 letters. More room for nonsense.' },
