@@ -11,7 +11,7 @@ import { LocalHostTransport, MemoryHub, PeerHostTransport } from '../net/transpo
 import { GameEngine } from '../engine/engine.js';
 import { GAMES } from '../games/index.js';
 import { spawnBots } from '../dev/bots.js';
-import { avatar, leaderboard, startDeadlineTicker } from '../ui/components.js';
+import { avatar, leaderboard, startDeadlineTicker, timer } from '../ui/components.js';
 
 const SESSION_KEY = 'gn-host';
 const ANSWER_TIME_KEY = 'gn-answer-time';
@@ -22,6 +22,42 @@ const ANSWER_TIMES = [
   [2, 'Extra long'],
   [3, 'No rush'],
 ];
+const AUTOPILOT_KEY = 'gn-autopilot';
+/** Auto-host is on unless this TV turned it off. */
+function loadAutopilot() { try { return localStorage.getItem(AUTOPILOT_KEY) !== 'off'; } catch { return true; } }
+function setAutopilot(on) {
+  try { localStorage.setItem(AUTOPILOT_KEY, on ? 'on' : 'off'); } catch { /* ignore */ }
+  engine.setAutopilot(on);
+  draw();
+}
+
+/** Lobby banner: what the announcer is about to start, with ways to take over. */
+function autoBanner() {
+  const a = engine.auto;
+  if (a) {
+    return h('div.auto-banner', { key: 'auto-on' },
+      h('span.auto-mic', '🎙️'),
+      h('div.auto-text', h('strong', `Next up: ${a.title}`), a.mode ? h('span', ` · ${a.mode} mode`) : null),
+      timer(a.at),
+      h('div.auto-actions',
+        h('button.btn.primary', { onclick: () => { engine.autoStartNow(); draw(); } }, '▶ Start now'),
+        h('button.btn', { onclick: () => { engine.autoReroll(); draw(); } }, '🎲 Something else'),
+        h('button.btn', { onclick: () => { engine.cancelAuto(); draw(); } }, "✋ I'll pick")));
+  }
+  if (engine.autopilot && engine.autoPaused) {
+    return h('div.auto-banner.paused', { key: 'auto-paused' }, h('span.auto-mic', '✋'),
+      h('div.auto-text', h('strong', 'Auto-host paused'), h('span', ' · pick a game below')),
+      h('div.auto-actions', h('button.btn', { onclick: () => { engine.setAutopilot(true); draw(); } }, '🎙️ Let the announcer pick')));
+  }
+  return null;
+}
+
+function autopilotToggle() {
+  const on = engine.autopilot;
+  return h(`button.chip.auto-toggle${on ? '.on' : ''}`, { title: on ? 'The announcer picks and starts games by itself; the VIP or this screen can take over at any time.' : 'Games start only when the VIP or this screen picks one.', onclick: () => setAutopilot(!on) },
+    on ? '🎙️ Auto-host on' : '🎙️ Auto-host off');
+}
+
 function loadAnswerScale() {
   const v = Number(localStorage.getItem(ANSWER_TIME_KEY));
   return ANSWER_TIMES.some(([x]) => x === v) ? v : 1;
@@ -89,6 +125,7 @@ async function openRoom() {
 
   engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => announcer.say(t), prefetch: (t) => announcer.prefetch(t), onRender: draw, onChange: saveSession });
   engine.answerScale = loadAnswerScale();
+  engine.setAutopilot(loadAutopilot());
   if (announcer.settings.mode === 'kokoro') announcer.warmup();
   server.on('roster', saveSession);
 
@@ -133,14 +170,16 @@ function lobbyStage() {
       h('div.join-code', room.split('').map((c, i) => h('span', { key: String(i) }, c))),
       h('p.join-hint', 'or open ', h('strong', url.replace(/^https?:\/\//, '').replace(/\?.*$/, '')), ' and type the code')),
     h('section.lobby-main',
-      h('div.lobby-head', h('h2', `Players (${connected.length}/${cfg.MAX_PLAYERS})`), vip ? h('p.hint', '👑 The VIP can also start a game from their phone') : null),
+      h('div.lobby-head', h('h2', `Players (${connected.length}/${cfg.MAX_PLAYERS})`),
+        vip ? h('p.hint', engine.autopilot ? '🎙️ The announcer picks the next game. 👑 The VIP can override from their phone.' : '👑 The VIP can also start a game from their phone') : null),
       h('div.player-grid',
         players.map((p) => h('button.player-slot', { key: p.id, title: 'Click to remove this player', onclick: () => { ui.kickId = p.id; draw(); } },
           avatar(p, { size: players.length > 5 ? 'sm' : 'md', badge: p.id === vip ? '👑' : null }))),
         Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
-      h('div.pick-row', h('h2.pick-title', 'Pick a game'), answerTimePicker()),
+      autoBanner(),
+      h('div.pick-row', h('h2.pick-title', 'Pick a game'), autopilotToggle(), answerTimePicker()),
       h('div.game-cards', engine.gameAvailability().map((g) =>
-        h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => { if (g.variants?.length > 1) { ui.variantFor = g.id; announcer.prefetch(engine.introLines(g.id)); draw(); } else engine.startGame(g.id); } },
+        h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => { if (g.variants?.length > 1) { engine.cancelAuto(); ui.variantFor = g.id; announcer.prefetch(engine.introLines(g.id)); draw(); } else engine.startGame(g.id); } },
           h('div.game-card-icon', g.icon),
           h('div.game-card-title', g.title),
           h('div.game-card-tag', g.tagline),
@@ -172,9 +211,10 @@ function resultsStage() {
     h('div.results-side',
       h('h2.section-title', 'Tonight so far'),
       leaderboard(server.list().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score })).sort((a, b) => b.score - a.score), { max: 5 }),
+      engine.autopilot ? h('p.hint.auto-next', '🎙️ The announcer will line up the next game in a moment.') : null,
       h('div.results-actions',
-        h('button.btn.primary', { onclick: () => engine.startGame(r.gameId) }, '🔁 Play again'),
-        h('button.btn', { onclick: () => engine.toLobby() }, '🏠 Back to lobby'))));
+        h('button.btn.primary', { onclick: () => engine.startGame(r.gameId, r.variant) }, '🔁 Play again'),
+        h('button.btn', { onclick: () => engine.toLobby() }, engine.autopilot ? '⏭ Next game' : '🏠 Back to lobby'))));
 }
 
 function playerStrip() {

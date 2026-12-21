@@ -6,6 +6,8 @@ Couch party games in the browser. Open the **Host** on a TV or laptop, scan the 
 
 **Games included** (the TV remembers which questions and prompts it has used, so you won't see repeats until a game's pool runs out)
 
+**Auto-host (on by default):** the announcer runs the night. Shortly after people join, it picks the next game (one the room hasn't played much, in a random mode), announces it and starts it after a 12-second countdown. After each game's podium it moves on by itself. The VIP's phone (or the TV) can **Start now**, ask for **something else**, or say **I'll pick**, which pauses the auto-host until the next game is played. Turn it off with the 🎙️ Auto-host chip in the lobby.
+
 Games with more than one mode show a mode picker when you tap them on the TV (or a second menu on the VIP's phone). **Play again** keeps the same mode.
 
 | Game | Players | What happens |

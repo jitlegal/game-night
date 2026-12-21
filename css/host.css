@@ -329,3 +329,16 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .pp-guess.exact { outline: 0.15em solid var(--good); }
 .pp-num { font-weight: 900; font-size: 1.3em; }
 .game-poll { background: linear-gradient(135deg, #67e8f9, #2563eb); }
+
+/* Auto-host */
+.auto-banner { display: flex; align-items: center; gap: 0.8em; background: linear-gradient(90deg, rgba(255, 209, 102, 0.22), rgba(131, 56, 236, 0.25)); border: 2px solid var(--accent); border-radius: 18px; padding: 0.5em 0.9em; animation: pop-in 0.35s ease both; }
+.auto-banner.paused { border-color: var(--line); background: var(--panel); }
+.auto-mic { font-size: 1.6em; }
+.auto-text { flex: 1; font-size: 1.05em; }
+.auto-text strong { font-size: 1.15em; }
+.auto-actions { display: flex; gap: 0.4em; }
+.auto-actions .btn { padding: 0.4em 0.8em; font-size: 0.85em; }
+.auto-banner .timer { width: 2.4em; height: 2.4em; font-size: 0.9em; }
+.chip.auto-toggle { margin-left: auto; margin-right: 0.6em; font: inherit; font-size: 0.8em; font-weight: 700; color: var(--ink); background: transparent; border: 2px solid var(--line); border-radius: 999px; padding: 0.3em 0.8em; min-height: 2.4em; cursor: pointer; white-space: nowrap; }
+.chip.auto-toggle.on { border-color: var(--accent); color: var(--accent); }
+.auto-next { text-align: center; }

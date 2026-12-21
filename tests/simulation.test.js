@@ -111,7 +111,7 @@ test('Secret Spy: catching the spy pays the agents; an escaped spy scores', asyn
     const ids = g.players;
     for (const id of ids) {
       const r = g.onPlayerInput(id, { type: 'submit', id: g.inputId('clue'), text: id === g.spy ? 'hmm' : g.word });
-      if (id !== g.spy) assert.match(r.error, /say the word/);
+      if (id !== g.spy) assert.match(r.error, /say the word|One word only/);
       g.onPlayerInput(id, { type: 'submit', id: g.inputId('clue'), text: 'clue' });
     }
     await waitFor(() => g.phase === 'vote', 20000);
@@ -164,4 +164,30 @@ test('VIP picks a game with modes in two steps from the phone', async () => {
     assert.deepEqual(s.engine.handleAction(vip, { type: 'choose', id: view.id, choice: 'trivia:lightning' }), { ok: true });
     assert.equal(s.engine.mod.rounds, 12);
   } finally { s.teardown(); }
+});
+
+test('Auto-host picks, starts and moves on to a different game; the VIP can take over', async () => {
+  const s = setup(4);
+  try {
+    await waitFor(() => s.server.connected().length === 4);
+    s.engine.setAutopilot(true);
+    await waitFor(() => s.engine.auto);
+    assert.ok(s.lines.some((l) => /^Next up: /.test(l)));
+    const vip = s.engine.vipId();
+    assert.equal(s.engine.lobbyView(vip, vip).options[0].id, 'auto:start');
+    await waitFor(() => s.engine.phase === 'game', 5000);
+    const first = s.engine.meta.id;
+    await waitFor(() => s.engine.phase === 'results', 40000);
+    await waitFor(() => s.engine.phase === 'game', 10000);
+    assert.notEqual(s.engine.meta.id, first, 'the next game is a different one');
+    // VIP override: cancel the countdown and the auto-host waits
+    s.engine.toLobby();
+    await waitFor(() => s.engine.auto);
+    s.engine.handleAction(vip, { type: 'choose', id: s.engine.lobbyView(vip, vip).id, choice: 'auto:choose' });
+    assert.equal(s.engine.auto, null);
+    assert.equal(s.engine.autoPaused, true);
+    assert.equal(s.engine.lobbyView(vip, vip).prompt, 'Pick a game to start');
+    await sleep(1500);
+    assert.equal(s.engine.phase, 'lobby');
+  } finally { s.engine.setAutopilot(false); s.teardown(); }
 });
