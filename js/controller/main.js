@@ -67,6 +67,7 @@ function join() {
   connect();
 }
 
+let lastRun;
 function connect() {
   client?.stop();
   widgets.reset();
@@ -79,6 +80,8 @@ function connect() {
   });
   client.on('rejected', (r) => { ui.screen = 'error'; ui.error = { code: `REJECT_${r.reason}`, message: r.message }; draw(); });
   client.on('view', (v) => {
+    // A new game reuses input ids (round 1, 2, ...): clear typed text and picks left from the last one.
+    if (v && v.run !== lastRun) { if (lastRun !== undefined) widgets.reset(); lastRun = v.run; }
     if (v?.haptic && v.haptic.id !== lastHaptic) { lastHaptic = v.haptic.id; vibrate(v.haptic.pattern); }
     // a toast belongs to the screen it was raised on
     const screenKey = `${v?.type}|${v?.id || v?.title || ''}`;
@@ -133,6 +136,7 @@ function header() {
   const dot = client?.state === 'connected' ? 'ok' : 'bad';
   return h('header.c-header', { style: { '--c': me?.color || ui.profile.color } },
     h('div.c-me', h('span.c-face', me?.avatar || ui.profile.avatar), h('span.c-name', me?.name || ui.profile.name), v?.vip ? h('span.c-vip', '👑') : null),
+    v?.me?.team ? h('span.c-team', { style: { '--t': v.me.team.color }, title: v.me.team.name }, `${v.me.team.emoji} ${v.me.team.name.split(' ')[0]}`) : null,
     h('div.c-score', String(score)),
     h(`span.c-dot.${dot}`, { title: client?.state }),
     h('button.c-menu', { onclick: leave, 'aria-label': 'Leave room' }, '✕'));

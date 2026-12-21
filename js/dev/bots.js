@@ -46,7 +46,11 @@ export class Bot {
     this.done = new Set();
     this.timers = new Set();
     this.idle = false; // idle bots stay connected but never answer (tests drive their input)
-    this.client.on('view', (v) => { if (!this.idle) this.think(v); });
+    this.client.on('view', (v) => {
+      // a new game reuses input ids (round 1, 2, ...): forget what was answered in the last one
+      if (v && v.run !== this.run) { this.run = v.run; this.done.clear(); }
+      if (!this.idle) this.think(v);
+    });
   }
 
   start() { this.client.start(); return this; }
@@ -72,6 +76,8 @@ export class Bot {
         break;
       case 'choices': {
         if (v.id.startsWith('shell:') && !this.autoVip) break;
+        if (v.id.startsWith('wr-b-')) { if (Math.random() < 0.05) this.once(`buzz:${v.id}`, randInt(1500, 4000), () => c.send({ type: 'choose', id: v.id, choice: 'buzz' })); break; }
+        if (v.id.startsWith('wr-c-')) { this.once(`card:${v.id}`, randInt(2500, 7000), () => c.send({ type: 'choose', id: v.id, choice: Math.random() < 0.7 ? 'got' : 'skip' })); break; }
         const opts = v.options.filter((o) => !o.disabled);
         if (opts.length) this.once(`choose:${v.id}`, randInt(1000, 4000), () => c.send({ type: 'choose', id: v.id, choice: pick(opts).id }));
         break;

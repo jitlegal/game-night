@@ -114,3 +114,18 @@
 .letter-chip.ok::after { content: '✓'; position: absolute; right: 0.15em; bottom: 0.05em; font-size: 0.45em; }
 .letter-chip.bad { background: var(--bad); color: #fff; }
 .letter-status { margin-left: auto; font-weight: 800; color: var(--ink-dim); font-size: 0.9em; }
+
+/* Team play */
+.c-team { background: var(--t); color: #fff; font-weight: 800; font-size: 0.8em; padding: 0.2em 0.6em; border-radius: 999px; white-space: nowrap; flex: none; }
+.w-team-result { font-size: 1.25em; font-weight: 800; margin: 0.2em 0 0.4em; }
+.w-team-result.won { color: #06d6a0; }
+
+/* Word Rush card */
+.w-card { background: #fff8e8; color: #1a1336; border-radius: 18px; padding: 0.9em 1em 1em; text-align: center; box-shadow: 0 6px 0 rgba(0,0,0,0.25); margin: 0.3em 0 0.8em; }
+.w-card-word { font-size: clamp(1.8em, 9vw, 2.8em); font-weight: 900; line-height: 1.1; text-transform: uppercase; word-break: break-word; }
+.w-card-note { margin-top: 0.6em; font-size: 0.85em; font-weight: 700; color: #b5179e; text-transform: uppercase; letter-spacing: 0.05em; }
+.w-card-banned { display: flex; flex-wrap: wrap; gap: 0.4em; justify-content: center; margin-top: 0.4em; }
+.w-card-banned span { background: #ffe0e6; color: #b00030; border-radius: 10px; padding: 0.2em 0.6em; font-weight: 800; font-size: 1.1em; }
+.w-options.big .w-option.colored { min-height: 84px; }
+.w-star { font-size: 1.2em; font-weight: 800; margin: 0.2em 0 0.4em; animation: star-pop .6s ease both; }
+@keyframes star-pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }

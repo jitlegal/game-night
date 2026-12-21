@@ -1,4 +1,5 @@
 /** Host big screen: room setup, lobby with QR code, game stage, results, settings. */
+import { TEAMS } from '../engine/teams.js';
 import { h, render } from '../core/vdom.js';
 import { makeRoomCode, sleep } from '../core/util.js';
 import { sfx } from '../core/audio.js';
@@ -24,6 +25,59 @@ const ANSWER_TIMES = [
 ];
 const AUTOPILOT_KEY = 'gn-autopilot';
 const CAPTIONS_KEY = 'gn-captions';
+const TEAMS_KEY = 'gn-teams';
+function loadTeams() { try { return localStorage.getItem(TEAMS_KEY) === 'on'; } catch { return false; } }
+function setTeams(on) {
+  try { localStorage.setItem(TEAMS_KEY, on ? 'on' : 'off'); } catch { /* ignore */ }
+  engine.setTeams(on);
+  draw();
+}
+/**
+ * The game roulette: a reel of game cards that spins and lands on the next game (engine.spin()).
+ * The reel is built once per spin so redraws don't restart the animation.
+ */
+/** "🥇2 🥉1": the medals someone has won tonight. */
+const medalText = (m = [0, 0, 0]) => ['🥇', '🥈', '🥉'].map((e, i) => (m[i] ? `${e}${m[i]}` : '')).filter(Boolean).join(' ');
+const REEL_W = 200;
+function roulette() {
+  const a = engine.auto;
+  if (!a || !engine.spinning) return null;
+  if (ui.reel?.spinId !== a.spinId) {
+    const games = engine.gameAvailability().filter((g) => g.ok);
+    const mix = () => [...games].sort(() => Math.random() - 0.5);
+    const items = [...mix(), ...mix(), ...mix(), ...mix(), ...mix()].slice(0, 34);
+    items.push(games.find((g) => g.id === a.gameId) || games[0], ...mix().slice(0, 3));
+    ui.reel = { spinId: a.spinId, items, target: 34 };
+  }
+  const { items, target } = ui.reel;
+  const ms = Math.max(800, a.spinUntil - engine.now() - 250);
+  return h('div.roulette', { key: `spin-${a.spinId}` },
+    h('h2.roulette-title', "🎰 What's next?"),
+    h('div.roulette-window',
+      h('div.roulette-marker'),
+      h('div.roulette-reel', { hook: { mount: (el) => {
+        el.style.transform = 'translateX(0px)';
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const end = -(target * REEL_W) + (el.parentElement?.clientWidth || 760) / 2 - REEL_W / 2;
+          el.style.transition = `transform ${ms}ms cubic-bezier(0.12, 0.75, 0.18, 1)`;
+          el.style.transform = `translateX(${end}px)`;
+        }));
+        // clicks that slow down with the reel
+        let t = 0;
+        for (let gap = 60; t < ms - 150; gap *= 1.16) { t += gap; setTimeout(() => sfx.play('tick'), t); }
+      } } }, items.map((g, i) => h(`div.reel-card.game-${g.id}`, { key: String(i) }, h('div.reel-icon', g.icon), h('div.reel-title', g.title))))));
+}
+
+/** Lobby control: play every game in two teams. */
+function teamsToggle() {
+  const ok = engine.teamsPossible();
+  const on = engine.teamsOn;
+  return h('div.lobby-teams',
+    h(`button.chip.auto-toggle${on && ok ? '.on' : ''}`, { disabled: !ok, title: ok ? 'Split the room into two teams for every game. Points add up for your team.' : 'Teams need 4 or more players', onclick: () => setTeams(!on) },
+      ok ? (on ? '👥 Teams: on' : '👥 Teams: off') : '👥 Teams (4+ players)'),
+    on && ok ? h('button.chip.auto-toggle', { title: 'Mix up the teams', onclick: () => engine.shuffleTeams() }, '🔀 Shuffle') : null,
+    on && ok && (engine.teamWins[0] || engine.teamWins[1]) ? h('span.hint', `Wins tonight: ${TEAMS[0].emoji} ${engine.teamWins[0]} · ${TEAMS[1].emoji} ${engine.teamWins[1]}`) : null);
+}
 /** On-screen captions of what the announcer says: on unless this TV turned them off. */
 let captionsOn = (() => { try { return localStorage.getItem(CAPTIONS_KEY) !== 'off'; } catch { return true; } })();
 let captionTimer = null;
@@ -103,6 +157,7 @@ function loadSession() {
 function saveSession() {
   if (!server) return;
   try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ room, transport: cfg.transport, savedAt: Date.now(), players: server.snapshot() })); } catch { /* ignore */ }
+  try { if (engine) localStorage.setItem(TEAMS_KEY, engine.teamsOn ? 'on' : 'off'); } catch { /* ignore */ } // the VIP can switch teams too
 }
 
 /* -------------------------------------------------------------- start */
@@ -146,6 +201,7 @@ async function openRoom() {
   engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => { announcer.say(t); showCaption(t); }, prefetch: (t) => announcer.prefetch(t), onRender: draw, onChange: saveSession });
   engine.answerScale = loadAnswerScale();
   engine.setAutopilot(loadAutopilot());
+  engine.teamsOn = loadTeams();
   if (announcer.settings.mode === 'kokoro') announcer.warmup();
   server.on('roster', saveSession);
 
@@ -193,17 +249,23 @@ function lobbyStage() {
       h('div.lobby-head', h('h2', `Players (${connected.length}/${cfg.MAX_PLAYERS})`),
         vip ? h('p.hint', engine.autopilot ? '🎙️ The announcer picks the next game. 👑 The VIP can override from their phone.' : '👑 The VIP can also start a game from their phone') : null),
       h('div.player-grid',
-        players.map((p) => h('button.player-slot', { key: p.id, title: 'Click to remove this player', onclick: () => { ui.kickId = p.id; draw(); } },
-          avatar(p, { size: players.length > 5 ? 'sm' : 'md', badge: p.id === vip ? '👑' : null }))),
+        players.map((p) => {
+          const t = engine.teamsOn && engine.teamsPossible() ? engine.teamOfPlayer(p.id) : null;
+          return h('button.player-slot', { key: p.id, title: 'Click to remove this player', onclick: () => { ui.kickId = p.id; draw(); } },
+            avatar(p, { size: players.length > 5 ? 'sm' : 'md', badge: p.id === vip ? '👑' : null }),
+            t ? h('span.team-tag', { title: t.name }, t.emoji) : null);
+        }),
         Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
-      autoBanner(),
-      h('div.pick-row', h('h2.pick-title', 'Pick a game'), autopilotToggle(), answerTimePicker()),
+      engine.spinning ? roulette() : autoBanner(),
+      h('div.pick-row', h('h2.pick-title', 'Pick a game'),
+        h('button.chip.auto-toggle.spin-btn', { disabled: engine.spinning, title: 'Let the wheel pick the next game', onclick: () => { engine.spin(); draw(); } }, '🎰 Spin'),
+        autopilotToggle(), teamsToggle(), answerTimePicker()),
       h('div.game-cards', engine.gameAvailability().map((g) =>
         h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => { if (g.variants?.length > 1) { engine.cancelAuto(); ui.variantFor = g.id; announcer.prefetch(engine.introLines(g.id)); draw(); } else engine.startGame(g.id); } },
           h('div.game-card-icon', g.icon),
           h('div.game-card-title', g.title),
           h('div.game-card-tag', g.tagline),
-          h('div.game-card-note', g.ok ? `${g.minPlayers}–${g.maxPlayers} players${g.variants?.length > 1 ? ` · ${g.variants.length} modes` : ''}` : g.note))))));
+          h('div.game-card-note', g.ok ? `${g.minPlayers}–${g.maxPlayers} players${g.variants?.length > 1 ? ` · ${g.variants.length} modes` : ''}${g.teams === 'only' ? ' · teams' : engine.teamsOn && g.teams === 'no' ? ' · solo only' : ''}` : g.note))))));
 }
 
 /** Lobby control: how long players get to type, draw, pick and vote. Reflex rounds are not affected. */
@@ -227,10 +289,14 @@ function resultsStage() {
     avatar(p, { size: 'md', badge: ['🥇', '🥈', '🥉'][place - 1] }), h('div.podium-score', String(p.score)), h('div.podium-block', String(place))) : null;
   return h('div.results', { key: 'results' },
     h('h1.results-title', `${r.title}: final scores`),
+    r.teams ? h('div.team-results', r.teams.map((t, i) => h(`div.team-result${i === 0 && t.score > r.teams[1].score ? '.win' : ''}`, { key: `t${t.id}`, style: { '--t': t.color } },
+      h('div.team-result-name', `${i === 0 && t.score > r.teams[1].score ? '🏆 ' : ''}${t.emoji} ${t.name}`), h('div.team-result-score', t.score.toLocaleString('en-US'))))) : null,
     h('div.podium', podium(second, 2), podium(first, 1), podium(third, 3)),
     h('div.results-side',
       h('h2.section-title', 'Tonight so far'),
-      leaderboard(server.list().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score })).sort((a, b) => b.score - a.score), { max: 5 }),
+      h('ol.leaderboard', engine.partyStandings().slice(0, 5).map((p, i) => h('li.lb-row', { key: p.id, style: { '--c': p.color, '--i': String(i) } },
+        h('span.lb-rank', String(i + 1)), avatar(p, { size: 'xs', label: false }), h('span.lb-name', p.name),
+        h('span.lb-medals', medalText(p.medals)), h('span.lb-score', String(p.score))))),
       engine.autopilot ? h('p.hint.auto-next', '🎙️ The announcer will line up the next game in a moment.') : null,
       h('div.results-actions',
         h('button.btn.primary', { onclick: () => engine.startGame(r.gameId, r.variant) }, '🔁 Play again'),
@@ -241,11 +307,20 @@ function playerStrip() {
   const vip = engine.vipId();
   const players = server.list();
   if (!players.length) return h('footer.player-strip', h('span.hint', 'Waiting for players…'));
-  return h(`footer.player-strip${players.length > 8 ? '.many.crowd' : players.length > 6 ? '.many' : ''}`, players.map((p) =>
-    h('div.strip-player', { key: p.id, style: { '--c': p.color } },
-      avatar(p, { size: 'xs', label: false, badge: p.id === vip ? '👑' : null }),
-      h('span.strip-name', p.name),
-      h('span.strip-score', String(p.score + (engine.phase === 'game' ? engine.gameScores.get(p.id) || 0 : 0))))));
+  const chip = (p) => h('div.strip-player', { key: p.id, style: { '--c': p.color } },
+    avatar(p, { size: 'xs', label: false, badge: p.id === vip ? '👑' : null }),
+    h('span.strip-name', p.name),
+    engine.medals.get(p.id) ? h('span.strip-medals', medalText(engine.medals.get(p.id))) : null,
+    h('span.strip-score', String(p.score + (engine.phase === 'game' ? engine.gameScores.get(p.id) || 0 : 0))));
+  const cls = `footer.player-strip${players.length > 8 ? '.many.crowd' : players.length > 6 ? '.many' : ''}`;
+  if (engine.phase === 'game' && engine.teamMode) {
+    // Team play: players grouped by team, with the team total (this game) up front.
+    const totals = new Map(engine.teamStandings().map((t) => [t.id, t.score]));
+    return h(`${cls}.teams`, TEAMS.map((t) => h('div.strip-team', { key: `t${t.id}`, style: { '--t': t.color } },
+      h('span.strip-team-total', { title: t.name }, `${t.emoji} ${(totals.get(t.id) || 0).toLocaleString('en-US')}`),
+      players.filter((p) => engine.teamOf.get(p.id) === t.id).map(chip))));
+  }
+  return h(cls, players.map(chip));
 }
 
 /** Accepts either one TURN URL (comma-separate several) + username + credential, or pasted JSON

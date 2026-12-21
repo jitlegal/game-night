@@ -84,7 +84,10 @@ export function createWidgets(ctx) {
     return h('div.w-choices', { key: `choices-${v.id}` },
       v.title ? h('div.w-kicker', v.title) : null,
       v.prompt ? h('p.w-prompt.small', v.prompt) : null,
-      h(`div.w-options${v.grid ? '.grid' : ''}`, v.options.map((o, i) =>
+      v.card ? h('div.w-card', { key: `card-${v.id}` }, h('div.w-card-word', v.card.word),
+        v.card.banned?.length || v.card.note ? h('div.w-card-note', v.card.note || '') : null,
+        v.card.banned?.length ? h('div.w-card-banned', v.card.banned.map((b) => h('span', { key: b }, b))) : null) : null,
+      h(`div.w-options${v.card ? '.big' : ''}${v.grid ? '.grid' : ''}`, v.options.map((o, i) =>
         h(`button.w-option${s.chosen === o.id ? '.chosen' : ''}${o.color ? '.colored' : ''}`, {
           key: o.id, style: o.color ? { '--opt': o.color } : {}, disabled: !!o.disabled || !!s.pending,
           onclick: () => choose(o),
@@ -134,7 +137,7 @@ export function createWidgets(ctx) {
         h('canvas.w-canvas', { key: `pad-${v.id}`, hook: {
           mount: (el) => {
             s.pad = new DrawPad(el, {
-              storageKey: `gn-draw:${v.id}`,
+              storageKey: `gn-draw:${v.run ?? 0}:${v.id}`,
               onStroke: (stroke, i) => { ctx.sendQuiet({ type: 'stroke', id: v.id, i, s: encodeStroke(stroke) }); ctx.rerender(); },
               onUndo: (n) => { ctx.sendQuiet({ type: 'undo', id: v.id, n }); ctx.rerender(); },
               onView: () => ctx.rerender(),
@@ -219,6 +222,8 @@ export function createWidgets(ctx) {
     return h('div.w-results', { key: 'results' },
       h('div.w-emoji', v.rank === 1 ? '🏆' : v.rank && v.rank <= 3 ? '🎖️' : '🎈'),
       h('h2', v.title),
+      v.star ? h('p.w-star', v.star) : null,
+      v.team ? h(`p.w-team-result${v.teamWon ? '.won' : ''}`, v.team) : null,
       v.rank ? h('p.w-rank', `You placed #${v.rank} of ${v.total} with ${v.score} points`) : null,
       h('ol.w-top', (v.top || []).map((p, i) => h('li', { key: String(i) }, `${p.avatar} ${p.name}`, h('strong', String(p.score))))),
       v.actions ? h('div.w-options', v.actions.options.map((o) => h('button.w-option', { key: o.id, disabled: !!s.pending,

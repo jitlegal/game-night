@@ -2,6 +2,7 @@
  * GameEngine: the shell around games. Owns lobby -> game -> results, the VIP, session scores,
  * and the render/sync loop. Games talk to it only through the ctx object.
  */
+import { TEAMS, MIN_TEAM_PLAYERS, balance, teamTotals, fmt } from './teams.js';
 import { MSG } from '../net/protocol.js';
 import { hostNow } from '../core/util.js';
 
@@ -21,7 +22,8 @@ export function listNames(names) {
 }
 
 /** Auto-host timing (ms, scaled by timeScale): wait in the lobby, countdown before a game, linger on results. */
-export const AUTO = { lobbyIdle: 15000, countdown: 12000, results: 15000 };
+const MEDALS = ['🥇', '🥈', '🥉'];
+export const AUTO = { lobbyIdle: 15000, spin: 3800, countdown: 10000, results: 15000 };
 
 export class GameEngine {
   constructor({ server, games, sfx = () => {}, announce = () => {}, prefetch = () => {}, onRender = () => {}, onChange = () => {}, timeScale = 1, now = hostNow }) {
@@ -49,9 +51,17 @@ export class GameEngine {
     this._autoTimer = null;
     this.playCounts = new Map();
     this._lastFlush = 0;
+    // Team play: the switch (any game in two teams), who is on which team, and the night's team wins.
+    this.teamsOn = false;
+    this.teamOf = new Map();   // pid -> 0 | 1, kept across games
+    this.teamMode = false;     // the current game is played in teams
+    this.teamWins = [0, 0];
+    // Medals tonight: pid -> [gold, silver, bronze]
+    this.medals = new Map();
+    this.spinSeq = 0;
 
     server.onAction = (pid, action) => this.handleAction(pid, action);
-    server.on('player-join', (p) => { this.sfxFn('join'); if (this.phase === 'lobby') { this.announce(pick(JOIN_LINES)(p.name)); if (!this.auto) this.armAuto(); } this._safe(() => this.mod?.onPlayerJoin?.(p.id)); this.onChange(); this.invalidate(); });
+    server.on('player-join', (p) => { this.sfxFn('join'); if (this.teamsOn || this.teamMode) this.balanceTeams(); if (this.phase === 'lobby') { this.announce(pick(JOIN_LINES)(p.name)); if (!this.auto) this.armAuto(); } this._safe(() => this.mod?.onPlayerJoin?.(p.id)); this.onChange(); this.invalidate(); });
     server.on('player-rejoin', (p) => { this.sfxFn('join'); this._safe(() => this.mod?.onPlayerRejoin?.(p.id)); this.invalidate(); });
     server.on('player-drop', (p) => { this.sfxFn('drop'); this._safe(() => this.mod?.onPlayerDrop?.(p.id)); this.invalidate(); });
     server.on('player-leave', (p) => { this._safe(() => this.mod?.onPlayerDrop?.(p.id)); this.onChange(); this.invalidate(); });
@@ -67,6 +77,29 @@ export class GameEngine {
   prefetch(texts) { try { this.prefetchFn(texts); } catch { /* ignore */ } }
 
   vipId() { return this.server.connected()[0]?.id || null; }
+
+  /* -------------------------------------------------------------- teams */
+
+  /** Teams can be used with this many players connected. */
+  teamsPossible() { return this.server.connected().length >= MIN_TEAM_PLAYERS; }
+
+  setTeams(on) {
+    this.teamsOn = !!on;
+    if (on) this.balanceTeams();
+    this.onChange();
+    this.invalidate();
+  }
+
+  balanceTeams(opts) { balance(this.teamOf, this.server.connected().map((p) => p.id), opts); this.invalidate(); }
+
+  shuffleTeams() { this.balanceTeams({ shuffle: true }); this.announce(`New teams! Check your phones to see if you're a ${TEAMS[0].name.replace(/s$/, '')} or a ${TEAMS[1].name.replace(/s$/, '')}.`); }
+
+  /** Whether game G is played in teams right now. */
+  teamsFor(G) { return this.teamsPossible() && (!!G.meta.teamGame || (this.teamsOn && G.meta.teams !== false)); }
+
+  teamOfPlayer(pid) { const t = this.teamOf.get(pid); return t === undefined ? null : TEAMS[t]; }
+
+  teamStandings() { return teamTotals(this.teamOf, this.gameScores, this.standings().map((s) => s.id)); }
 
   /* ---------------------------------------------------------- auto-host */
 
@@ -103,13 +136,36 @@ export class GameEngine {
   _autoPick() {
     this._autoTimer = null;
     if (!this.autopilot || this.autoPaused || this.phase !== 'lobby') return;
-    const next = this.nextGamePick();
-    if (!next) { this.armAuto(); return; } // not enough players yet: look again later
-    this.auto = { ...next, at: this.now() + AUTO.countdown * this.timeScale };
-    this.announce(`Next up: ${next.title}${next.mode ? `, ${next.mode} mode` : ''}! Starting in ${Math.round(AUTO.countdown / 1000)} seconds. VIP, you can pick something else on your phone.`);
-    this._autoTimer = setTimeout(() => this.autoStartNow(), AUTO.countdown * this.timeScale);
-    this.invalidate();
+    if (!this.spin()) this.armAuto(); // not enough players yet: look again later
   }
+
+  /**
+   * The game roulette: the TV spins a reel of games and lands on the next one (the pick is weighted
+   * toward games played least, never the one just played), then counts down to start it.
+   * Used by the auto-host, the TV's Spin button and the VIP's "Spin the wheel".
+   */
+  spin() {
+    if (this.phase !== 'lobby') return false;
+    const next = this.nextGamePick();
+    if (!next) return false;
+    this._clearAutoTimer();
+    this.vipPick = null;
+    const spinMs = AUTO.spin * this.timeScale;
+    const spinUntil = this.now() + spinMs;
+    this.auto = { ...next, spinId: ++this.spinSeq, spinUntil, at: spinUntil + AUTO.countdown * this.timeScale };
+    this.announce(pick(['Spin the wheel!', "Let's see what's next!", 'Round and round it goes!']));
+    this._autoTimer = setTimeout(() => {
+      if (!this.auto || this.auto.spinId !== this.spinSeq) return;
+      this.sfx('reveal');
+      this.announce(`${next.title}${next.mode ? `, ${next.mode} mode` : ''}! Starting in ${Math.round(AUTO.countdown / 1000)} seconds.`);
+      this._autoTimer = setTimeout(() => this.autoStartNow(), AUTO.countdown * this.timeScale);
+      this.invalidate();
+    }, spinMs);
+    this.invalidate();
+    return true;
+  }
+
+  get spinning() { return !!this.auto && this.now() < this.auto.spinUntil; }
 
   /** Start the counted-down game right away (TV button, VIP "Start now", or the timer). */
   autoStartNow() {
@@ -139,7 +195,7 @@ export class GameEngine {
     this.auto = null;
     const saved = this.lastGameId;
     this.lastGameId = prev; // so the pick avoids the one just offered
-    this._autoPick();
+    this.spin();
     this.lastGameId = saved;
   }
 
@@ -168,7 +224,9 @@ export class GameEngine {
     else body = this.lobbyView(pid, vip);
     if (!body) body = { type: 'wait', title: 'Look at the big screen' };
     const p = this.server.players.get(pid);
-    return { ...body, me: { score: p?.score || 0, gameScore: this.phase === 'game' ? this.gameScores.get(pid) || 0 : 0 }, vip: pid === vip, game: this.meta?.id || null };
+    const showTeam = this.phase === 'game' ? this.teamMode : this.teamsOn && this.teamsPossible();
+    const t = showTeam ? this.teamOfPlayer(pid) : null;
+    return { ...body, me: { score: p?.score || 0, gameScore: this.phase === 'game' ? this.gameScores.get(pid) || 0 : 0, team: t ? { name: t.name, emoji: t.emoji, color: t.color } : null }, vip: pid === vip, game: this.meta?.id || null, run: this.gamesPlayed || 0 };
   }
 
   hostView() { return this.phase === 'game' && this.mod ? this._safe(() => this.mod.getHostView()) : null; }
@@ -180,6 +238,7 @@ export class GameEngine {
     return this.games.map((G) => ({
       ...G.meta,
       ok: n >= G.meta.minPlayers && n <= G.meta.maxPlayers,
+      teams: G.meta.teamGame ? 'only' : G.meta.teams === false ? 'no' : 'yes',
       note: n < G.meta.minPlayers ? `Needs ${G.meta.minPlayers}+ players` : n > G.meta.maxPlayers ? `Max ${G.meta.maxPlayers} players` : '',
     }));
   }
@@ -187,9 +246,11 @@ export class GameEngine {
   lobbyView(pid, vip) {
     if (pid !== vip) {
       const vipName = this.server.players.get(vip)?.name || 'the VIP';
+      if (this.auto && this.spinning) return { type: 'wait', key: 'lobby-spin', emoji: '🎰', title: 'Spinning…', message: 'Watch the TV!' };
       if (this.auto) return { type: 'wait', key: 'lobby-auto', emoji: '🎙️', title: `Next up: ${this.auto.title}`, message: this.auto.mode ? `${this.auto.mode} mode` : 'Get ready!', deadline: this.auto.at };
       return { type: 'wait', key: 'lobby', emoji: '🎉', title: "You're in!", message: this.autopilot && !this.autoPaused ? 'The announcer will pick a game soon…' : `Waiting for ${vipName} to pick a game…` };
     }
+    if (this.auto && this.spinning) return { type: 'wait', key: 'lobby-spin', emoji: '🎰', title: 'Spinning…', message: 'Watch the TV!' };
     if (this.auto && !this.vipPick) {
       return {
         type: 'choices', id: `shell:pick:${this.gamesPlayed || 0}:auto`, title: "You're the VIP 👑", prompt: `Next up: ${this.auto.title}${this.auto.mode ? ` (${this.auto.mode})` : ''}`, deadline: this.auto.at,
@@ -207,7 +268,9 @@ export class GameEngine {
     }
     return {
       type: 'choices', id: `shell:pick:${this.gamesPlayed || 0}`, title: "You're the VIP 👑", prompt: 'Pick a game to start',
-      options: this.gameAvailability().map((g) => ({ id: g.id, label: `${g.icon} ${g.title}`, sub: g.tagline, disabled: !g.ok, note: g.note })),
+      options: [{ id: 'spin', label: '🎰 Spin the wheel', sub: 'Let fate pick the next game' }, ...this.gameAvailability().map((g) => ({ id: g.id, label: `${g.icon} ${g.title}`, sub: g.tagline, disabled: !g.ok, note: g.note })),
+        this.teamsPossible() ? { id: 'teams:toggle', label: this.teamsOn ? '👥 Teams are ON: switch to everyone for themselves' : '👥 Play in teams', sub: this.teamsOn ? 'Two teams, team scores add up' : 'Split into two teams for every game' } : null,
+        this.teamsOn && this.teamsPossible() ? { id: 'teams:shuffle', label: '🔀 Shuffle the teams' } : null].filter(Boolean),
     };
   }
 
@@ -221,6 +284,17 @@ export class GameEngine {
       score: idx >= 0 ? standings[idx].score : 0,
       top: standings.slice(0, 3).map((s) => ({ name: s.name, avatar: s.avatar, score: s.score })),
     };
+    const m = r?.medals?.[pid];
+    if (m !== undefined) {
+      const [g, sv, b] = this.medals.get(pid) || [0, 0, 0];
+      view.star = `${MEDALS[m]} ${['Gold', 'Silver', 'Bronze'][m]} medal! Tonight: 🥇${g} 🥈${sv} 🥉${b}`;
+    }
+    if (r?.teams) {
+      const mine = this.teamOf.get(pid);
+      const [a, b] = r.teams;
+      view.team = a.score === b.score ? `🤝 The teams tied at ${fmt(a.score)}!` : mine === a.id ? `${a.emoji} Your team won, ${fmt(a.score)} to ${fmt(b.score)}!` : `${a.emoji} ${a.name} won, ${fmt(a.score)} to ${fmt(b.score)}`;
+      view.teamWon = a.score !== b.score && mine === a.id;
+    }
     if (pid === vip) view.actions = { id: 'shell:after', options: [{ id: 'again', label: '🔁 Play again' }, { id: 'lobby', label: this.autopilot ? '⏭ Next game' : '🏠 Back to lobby' }] };
     else view.message = this.autopilot ? 'The next game is coming up…' : 'Waiting for the VIP…';
     return view;
@@ -234,6 +308,9 @@ export class GameEngine {
         if (choice === 'auto:start') return this.autoStartNow();
         if (choice === 'auto:reroll') { this.autoReroll(); return { ok: true }; }
         if (choice === 'auto:choose') { this.cancelAuto(); return { ok: true }; }
+        if (choice === 'spin') return this.spin() ? { ok: true } : { ok: false, error: 'No game fits the room yet' };
+        if (choice === 'teams:toggle') { this.setTeams(!this.teamsOn); this.announce(this.teamsOn ? 'Team play is on! Check your phone for your team.' : 'Teams are off. Every player for themselves!'); return { ok: true }; }
+        if (choice === 'teams:shuffle') { this.shuffleTeams(); return { ok: true }; }
         if (this.auto) this.cancelAuto(); // the VIP is choosing: the auto-host steps back
         if (choice === 'back') { this.vipPick = null; this.invalidate(); return { ok: true }; }
         const [gid, vid] = choice.split(':');
@@ -292,9 +369,12 @@ export class GameEngine {
     this.meta = G.meta;
     this.gamesPlayed = (this.gamesPlayed || 0) + 1;
     this.phase = 'game';
+    this.teamMode = this.teamsFor(G);
+    if (this.teamMode) this.balanceTeams();
     this.mod = new G(this.makeCtx());
     this.sfx('start');
     this.announce(this.introLine(G, variant));
+    if (this.teamMode && !G.meta.teamGame) this.announce(`Team play! ${TEAMS[0].name} versus ${TEAMS[1].name}. Every point counts for your team.`);
     // Live narration names players ("Come on, Ana!"); queued before the game's own lines, so those come first.
     this.prefetch(this.server.connected().flatMap((p) => [`Come on, ${p.name}!`, `Just waiting on ${p.name}!`, `${p.name} takes the lead!`]));
     this._safe(() => this.mod.onStart());
@@ -309,13 +389,22 @@ export class GameEngine {
       const p = this.server.players.get(s.id);
       if (p) p.score += s.score;
     }
-    this.results = { gameId: this.meta.id, variant: this.variant?.id, title: this.meta.title, standings };
+    const teams = this.teamMode ? this.teamStandings() : null;
+    this.results = { gameId: this.meta.id, variant: this.variant?.id, title: this.meta.title, standings, teams };
     this._disposeModule();
     this.phase = 'results';
     this.sfx('win');
     const top = standings.filter((x) => x.score === standings[0]?.score && x.score > 0);
-    if (top.length === 1) this.announce(`And the winner of ${this.meta.title} is... ${top[0].name}! Take a bow.`);
+    if (teams) {
+      const [a, b] = teams;
+      if (a.score === b.score) this.announce(`It's a dead heat! Both teams finish on ${fmt(a.score)}.`);
+      else {
+        this.teamWins[a.id]++;
+        this.announce(`The ${a.name} win ${this.meta.title}, ${fmt(a.score)} to ${fmt(b.score)}!${top.length === 1 && !this.meta.teamGame ? ` Most valuable player: ${top[0].name}.` : ''}`);
+      }
+    } else if (top.length === 1) this.announce(`And the winner of ${this.meta.title} is... ${top[0].name}! Take a bow.`);
     else if (top.length > 1) this.announce(`It's a tie! ${listNames(top.map((x) => x.name))} share the crown.`);
+    this.awardMedals(teams, standings);
     if (this.autopilot) { // linger on the podium, then head back to the lobby, where the next pick starts
       this._clearAutoTimer();
       this._autoTimer = setTimeout(() => { this._autoTimer = null; if (this.phase === 'results' && this.autopilot) { this.toLobby(); this.armAuto(3000); } }, AUTO.results * this.timeScale);
@@ -324,12 +413,40 @@ export class GameEngine {
     this.invalidate();
   }
 
+  /**
+   * Medals, Olympic style: gold, silver and bronze for the top three scores in each game (ties share).
+   * In team play the winning team gets gold and the other team silver. Tonight's table ranks by medals.
+   */
+  awardMedals(teams, standings) {
+    const won = new Map(); // pid -> 0 gold | 1 silver | 2 bronze
+    if (teams) {
+      if (teams[0].score > teams[1].score) { for (const id of teams[0].members) won.set(id, 0); for (const id of teams[1].members) won.set(id, 1); }
+      else for (const t of teams) for (const id of t.members) won.set(id, 0);
+    } else {
+      const scores = [...new Set(standings.filter((x) => x.score > 0).map((x) => x.score))].slice(0, 3);
+      for (const x of standings) { const place = scores.indexOf(x.score); if (place >= 0 && x.score > 0) won.set(x.id, place); }
+    }
+    for (const [id, m] of won) {
+      const row = this.medals.get(id) || [0, 0, 0];
+      row[m]++;
+      this.medals.set(id, row);
+    }
+    this.results.medals = Object.fromEntries(won);
+  }
+
+  /** Tonight's table: golds, then silvers, then bronzes, then points. */
+  partyStandings() {
+    return this.server.list().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score, medals: this.medals.get(p.id) || [0, 0, 0] }))
+      .sort((a, b) => b.medals[0] - a.medals[0] || b.medals[1] - a.medals[1] || b.medals[2] - a.medals[2] || b.score - a.score);
+  }
+
   /** Quit without awarding points. */
   toLobby() {
     this._clearAutoTimer();
     this.auto = null;
     this._disposeModule();
     this.phase = 'lobby';
+    this.teamMode = false;
     this.meta = null;
     this.results = null;
     this.vipPick = null;
@@ -371,6 +488,10 @@ export class GameEngine {
       addPoints: (id, n) => { if (server.players.has(id)) engine.gameScores.set(id, (engine.gameScores.get(id) || 0) + n); },
       gameScore: (id) => engine.gameScores.get(id) || 0,
       gameScores: () => engine.standings(),
+      /** Team play: the player's team ({ id, name, short, emoji, color }) or null when not playing in teams. */
+      team: (id) => (engine.teamMode ? engine.teamOfPlayer(id) : null),
+      /** Team standings for this game (best first), or null when not playing in teams. */
+      teams: () => (engine.teamMode ? engine.teamStandings() : null),
       now: () => engine.now(),
       scale: (ms) => ms * engine.timeScale,
       setTimeout: (fn, ms) => {

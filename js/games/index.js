@@ -10,5 +10,6 @@ import Backronyms from './backronyms/index.js';
 import SecretSpy from './secret-spy/index.js';
 import EmojiDecode from './emoji-decode/index.js';
 import PollPosition from './poll-position/index.js';
+import WordRush from './word-rush/index.js';
 
-export const GAMES = [FakeFacts, TriviaDash, FastFingers, DoodleDupes, Backronyms, PunchlineCards, SecretSpy, MostLikely, PollPosition, EmojiDecode, ClosestGuess];
+export const GAMES = [FakeFacts, TriviaDash, FastFingers, DoodleDupes, Backronyms, PunchlineCards, SecretSpy, MostLikely, PollPosition, EmojiDecode, ClosestGuess, WordRush];

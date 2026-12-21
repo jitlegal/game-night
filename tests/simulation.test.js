@@ -51,7 +51,7 @@ for (const G of GAMES) {
       // the announcer spoke: game intro, round lines, and the winner; never a half-built line
       assert.ok(s.lines.length >= 4, `announcer lines: ${JSON.stringify(s.lines)}`);
       assert.match(s.lines.find((l) => l.startsWith("Let's play")), new RegExp(G.meta.title));
-      assert.match(s.lines.at(-1), /winner|tie/i);
+      assert.match(s.lines.at(-1), /winner|tie|win |dead heat/i);
       if (process.env.SHOW_LINES) console.log(s.lines.join("\n"));
       for (const l of s.lines) assert.doesNotMatch(l, /undefined|null|NaN|\[object|_{2,}/, l);
     } finally { s.teardown(); }
@@ -172,8 +172,10 @@ test('Auto-host picks, starts and moves on to a different game; the VIP can take
     await waitFor(() => s.server.connected().length === 4);
     s.engine.setAutopilot(true);
     await waitFor(() => s.engine.auto);
-    assert.ok(s.lines.some((l) => /^Next up: /.test(l)));
     const vip = s.engine.vipId();
+    assert.equal(s.engine.lobbyView(vip, vip).title, 'Spinning…'); // the roulette spins on the TV first
+    await waitFor(() => s.engine.auto && !s.engine.spinning);
+    await waitFor(() => s.lines.some((l) => /Starting in/.test(l)));
     assert.equal(s.engine.lobbyView(vip, vip).options[0].id, 'auto:start');
     await waitFor(() => s.engine.phase === 'game', 5000);
     const first = s.engine.meta.id;
@@ -182,11 +184,12 @@ test('Auto-host picks, starts and moves on to a different game; the VIP can take
     assert.notEqual(s.engine.meta.id, first, 'the next game is a different one');
     // VIP override: cancel the countdown and the auto-host waits
     s.engine.toLobby();
-    await waitFor(() => s.engine.auto);
+    await waitFor(() => s.engine.auto && !s.engine.spinning);
     s.engine.handleAction(vip, { type: 'choose', id: s.engine.lobbyView(vip, vip).id, choice: 'auto:choose' });
     assert.equal(s.engine.auto, null);
     assert.equal(s.engine.autoPaused, true);
     assert.equal(s.engine.lobbyView(vip, vip).prompt, 'Pick a game to start');
+    assert.equal(s.engine.lobbyView(vip, vip).options[0].id, 'spin');
     await sleep(1500);
     assert.equal(s.engine.phase, 'lobby');
   } finally { s.engine.setAutopilot(false); s.teardown(); }
@@ -213,5 +216,97 @@ test('the announcer narrates answer phases: waiting on, time warnings, everyone 
     assert.ok(s.lines.some((l) => /Everyone's in|That's everybody|All in|Everybody locked in/.test(l)), JSON.stringify(s.lines));
     await waitFor(() => g.phase === 'scores', 20000);
     assert.ok(s.lines.some((l) => /tied for the lead|tie at the top|takes the lead|first place|New leader/.test(l)), JSON.stringify(s.lines));
+  } finally { s.teardown(); }
+});
+
+test('Word Rush: two teams take turns, cards score for the describing team, the other team can buzz', async () => {
+  const s = setup(4);
+  try {
+    await waitFor(() => s.server.connected().length === 4);
+    assert.deepEqual(s.engine.startGame('wordrush'), { ok: true });
+    assert.equal(s.engine.teamMode, true);
+    const sizes = [0, 1].map((t) => [...s.engine.teamOf.values()].filter((x) => x === t).length);
+    assert.deepEqual(sizes, [2, 2]);
+    await waitFor(() => s.engine.phase === 'results', 40000);
+    const r = s.engine.results;
+    assert.equal(r.teams.length, 2);
+    assert.ok(r.teams[0].score >= r.teams[1].score);
+    assert.ok(r.teams[0].score > 0, JSON.stringify(r.teams));
+    assert.ok(s.lines.some((l) => /you're up!/.test(l)));
+    assert.match(s.lines.at(-1), /win Word Rush|dead heat/);
+    for (const l of s.lines) assert.doesNotMatch(l, /undefined|null|NaN|\[object/, l);
+  } finally { s.teardown(); }
+});
+
+test('Word Rush rules: only the describer moves the card, teammates cannot buzz, opponents can', async () => {
+  const s = setup(4);
+  try {
+    await waitFor(() => s.server.connected().length === 4);
+    s.bots.forEach((b) => { b.idle = true; });
+    s.engine.startGame('wordrush');
+    const g = s.engine.mod;
+    await waitFor(() => g.phase === 'turn', 20000);
+    const ids = s.server.connected().map((p) => p.id);
+    const mate = ids.find((id) => id !== g.describer && s.engine.teamOf.get(id) === g.teamId);
+    const rival = ids.find((id) => s.engine.teamOf.get(id) !== g.teamId);
+    assert.equal(s.engine.handleAction(mate, { type: 'choose', id: g.cardId('c'), choice: 'got' }).ok, false);
+    assert.equal(s.engine.handleAction(mate, { type: 'choose', id: g.cardId('b'), choice: 'buzz' }).ok, false);
+    const before = s.engine.gameScores.get(g.describer) || 0;
+    assert.ok(s.engine.handleAction(g.describer, { type: 'choose', id: g.cardId('c'), choice: 'got' }).ok);
+    assert.equal(s.engine.gameScores.get(g.describer), before + 250);
+    assert.equal(s.engine.gameScores.get(mate), 200);
+    assert.equal(s.engine.gameScores.get(rival) || 0, 0);
+    g.card.shownAt -= 5000;
+    assert.ok(s.engine.handleAction(rival, { type: 'choose', id: g.cardId('b'), choice: 'buzz' }).ok);
+    assert.deepEqual(g.log.map((l) => l.result), ['got', 'buzz']);
+    const v = s.engine.controllerView(g.describer);
+    assert.ok(v.card.word && v.card.banned.length === 3);
+    assert.equal(s.engine.controllerView(mate).type, 'wait'); // teammates never see the word
+  } finally { s.teardown(); }
+});
+
+test('Teams switch: any game in two teams, team scores scale for uneven teams, Secret Spy stays solo', async () => {
+  const s = setup(5);
+  try {
+    await waitFor(() => s.server.connected().length === 5);
+    s.engine.setTeams(true);
+    const sizes = [0, 1].map((t) => [...s.engine.teamOf.values()].filter((x) => x === t).length).sort();
+    assert.deepEqual(sizes, [2, 3]);
+    s.engine.startGame('secretspy');
+    assert.equal(s.engine.teamMode, false);
+    s.engine.toLobby();
+    s.engine.startGame('trivia');
+    assert.equal(s.engine.teamMode, true);
+    assert.ok(s.engine.controllerView(s.server.connected()[0].id).me.team.name);
+    await waitFor(() => s.engine.phase === 'results', 40000);
+    const t = s.engine.results.teams;
+    for (const row of t) {
+      const raw = row.members.reduce((a, id) => a + (s.engine.results.standings.find((x) => x.id === id)?.score || 0), 0);
+      assert.equal(row.score, Math.round((raw * 3) / row.members.length / 10) * 10);
+    }
+    assert.match(s.lines.at(-1), /win Trivia Dash|dead heat/);
+    assert.ok(s.engine.resultsView(s.server.connected()[0].id).team);
+  } finally { s.teardown(); }
+});
+
+test('Medals: gold, silver and bronze per game, tonight ranks by medals; the VIP can spin the wheel', async () => {
+  const s = setup(4);
+  try {
+    await waitFor(() => s.server.connected().length === 4);
+    const vip = s.engine.vipId();
+    for (let i = 0; i < 2; i++) {
+      s.engine.startGame('closest');
+      await waitFor(() => s.engine.phase === 'results', 40000);
+      const st = s.engine.results.standings;
+      const golds = Object.entries(s.engine.results.medals).filter(([, m]) => m === 0).map(([id]) => id);
+      assert.deepEqual(golds.sort(), st.filter((x) => x.score === st[0].score).map((x) => x.id).sort());
+      s.engine.toLobby();
+    }
+    const table = s.engine.partyStandings();
+    for (let i = 1; i < table.length; i++) assert.ok(table[i - 1].medals[0] >= table[i].medals[0]);
+    assert.equal(table.reduce((a, p) => a + p.medals[0], 0) >= 2, true);
+    assert.ok(s.engine.handleAction(vip, { type: 'choose', id: s.engine.lobbyView(vip, vip).id, choice: 'spin' }).ok);
+    assert.ok(s.engine.spinning);
+    await waitFor(() => s.engine.phase === 'game', 10000);
   } finally { s.teardown(); }
 });

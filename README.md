@@ -6,7 +6,11 @@ Couch party games in the browser. Open the **Host** on a TV or laptop, scan the 
 
 **Games included** (the TV remembers which questions and prompts it has used, so you won't see repeats until a game's pool runs out)
 
-**Auto-host (on by default):** the announcer runs the night. Shortly after people join, it picks the next game (one the room hasn't played much, in a random mode), announces it and starts it after a 12-second countdown. After each game's podium it moves on by itself. The VIP's phone (or the TV) can **Start now**, ask for **something else**, or say **I'll pick**, which pauses the auto-host until the next game is played. Turn it off with the 🎙️ Auto-host chip in the lobby.
+**Game roulette and auto-host (on by default):** like a party board game, the night runs itself. Shortly after people join, a roulette reel of games spins on the TV and lands on the next one (weighted toward games the room has played least, never the one just played, in a random mode), then it starts after a 10-second countdown. After each game's podium it spins again. The VIP's phone (or the TV) can **Start now**, ask for **something else**, or say **I'll pick**, which pauses the auto-host until the next game is played. With the auto-host off, the 🎰 **Spin** chip in the lobby (or *Spin the wheel* on the VIP's phone) spins on demand.
+
+**Medals:** every game hands out gold, silver and bronze to the top three scores (ties share). The *Tonight so far* table ranks by golds, then silvers, then bronzes, then points.
+
+**Teams:** turn on 👥 **Teams** in the lobby (or *Play in teams* on the VIP's phone) with 4+ players to play any game in two balanced teams, the 🚀 Red Rockets and the 🦈 Blue Sharks. Everyone still plays as usual; team scores add up (scaled when the teams are uneven), the winning team takes gold and the other silver. Teams stay together between games; 🔀 Shuffle mixes them up. Secret Spy is always solo.
 
 Games with more than one mode show a mode picker when you tap them on the TV (or a second menu on the VIP's phone). **Play again** keeps the same mode.
 
@@ -21,6 +25,7 @@ Games with more than one mode show a mode picker when you tap them on the TV (or
 | 📊 **Poll Position** | 3–10 | A yes/no question about the room. Answer secretly, then guess how many said yes. Modes: Secret ballot, Open book (shows who said what). |
 | 🔣 **Emoji Decode** | 1–10 | The TV shows a row of emoji (🦁👑); type what it means. Close spelling counts, wrong guesses are free, and a hint appears halfway. Modes: Mixed bag, Movie night, Say what? (sayings). 109 puzzles. |
 | 🎯 **Closest Guess** | 1–10 | Estimation trivia ("How many keys on a piano?"). Type a number; the closest guesses score, and an exact answer earns a bonus. 5 rounds. Modes: Classic, Time travel (years only), Quick fire (8 rounds, 15 s). |
+| 🗣️ **Word Rush** | 4–10 | Team game. One teammate's phone shows a word; they describe it out loud without saying it (or its three off-limits words) while their team shouts guesses, tapping Got it or Skip. The other team sees the card and can buzz a slip-up. 45-second turns, describers rotate. Modes: Off-limits words, Free talk (no off-limits words, good with kids). |
 | 🧠 **Trivia Dash** | 1–10 | 8 quick multiple-choice questions from a 131-question bank. Right answers score 500, plus up to 500 more for speed. Modes: Classic, Lightning (12 questions, 8 s), Survival (one wrong answer and you're out). |
 | 🔠 **Backronyms** | 3–10 | The TV shows a theme and letters ("A breakfast cereal: B · F · T"). Everyone writes a phrase with those first letters, then votes for the best one. Modes: Classic (3–4 letters), Big words (4–5 letters). |
 

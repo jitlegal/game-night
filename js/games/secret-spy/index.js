@@ -37,7 +37,7 @@ export function clueProblem(clue, word, isSpy) {
 }
 
 export default class SecretSpy extends GameModule {
-  static meta = { id: 'secretspy', title: 'Secret Spy', tagline: 'Everyone knows the word but one. Find the spy.', icon: '🕵️', minPlayers: 3, maxPlayers: 10,
+  static meta = { id: 'secretspy', teams: false, title: 'Secret Spy', tagline: 'Everyone knows the word but one. Find the spy.', icon: '🕵️', minPlayers: 3, maxPlayers: 10,
     variants: [
       { id: 'classic', label: 'Classic', desc: 'The spy knows they are the spy, but only sees the category.' },
       { id: 'decoy', label: 'Decoy word', desc: 'The spy gets a different word and is not told. Even the spy has to work it out!' },

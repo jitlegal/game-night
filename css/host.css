@@ -356,3 +356,62 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 #captions.show { opacity: 1; transform: translate(-50%, 0); }
 label.check { display: flex; gap: .6em; align-items: flex-start; margin: .8em 0; cursor: pointer; }
 label.check input { width: 1.2em; height: 1.2em; margin-top: .15em; flex: none; }
+
+/* Team play */
+.lobby-teams { display: flex; gap: 0.6em; align-items: center; flex-wrap: wrap; }
+.team-ring { border-radius: 50%; box-shadow: 0 0 0 4px var(--t); }
+.player-slot .team-tag { position: absolute; top: 0; left: calc(50% - 2.4em); font-size: 1.2em; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+.player-slot { position: relative; }
+.strip-team { display: flex; align-items: center; gap: 0.5em; padding: 0.2em 0.5em 0.2em 0.8em; border-radius: 999px; background: color-mix(in srgb, var(--t) 22%, transparent); border: 2px solid var(--t); }
+.strip-team-total { font-weight: 900; font-size: 1.15em; color: #fff; background: var(--t); border-radius: 999px; padding: 0.05em 0.6em; font-variant-numeric: tabular-nums; }
+.team-results { display: flex; gap: 1em; justify-content: center; margin: 0 0 0.6em; }
+.team-result { border: 3px solid var(--t); border-radius: 18px; padding: 0.4em 1.2em; text-align: center; background: color-mix(in srgb, var(--t) 18%, transparent); }
+.team-result.win { box-shadow: 0 0 0 4px var(--accent); transform: scale(1.06); }
+.team-result-name { font-weight: 800; font-size: 1.2em; }
+.team-result-score { font-weight: 900; font-size: 2em; font-variant-numeric: tabular-nums; }
+
+/* Word Rush */
+.wr-teams { display: flex; gap: 1em; justify-content: center; margin-bottom: 0.8em; }
+.wr-team { display: flex; align-items: center; gap: 0.7em; border: 3px solid var(--c); border-radius: 999px; padding: 0.3em 0.5em 0.3em 1.1em; background: color-mix(in srgb, var(--c) 15%, transparent); opacity: 0.7; transition: opacity .3s, transform .3s; }
+.wr-team.up { opacity: 1; transform: scale(1.08); box-shadow: 0 0 1.2em color-mix(in srgb, var(--c) 60%, transparent); }
+.wr-team-name { font-weight: 800; font-size: 1.2em; }
+.wr-team-score { background: var(--c); color: #fff; font-weight: 900; font-size: 1.4em; border-radius: 999px; min-width: 1.8em; padding: 0 0.4em; text-align: center; }
+.wr-rosters { display: flex; gap: 2em; justify-content: center; }
+.wr-roster { display: flex; gap: 0.5em; flex-wrap: wrap; padding: 0.6em; border-radius: 16px; border: 2px dashed var(--c); }
+.wr-up { text-align: center; display: grid; justify-items: center; gap: 0.6em; }
+.wr-up-team { font-size: 2.6em; font-weight: 900; color: var(--c); }
+.wr-up-sub { font-size: 1.3em; color: var(--ink-dim, #cfc8ee); }
+.wr-live { display: grid; justify-items: center; gap: 0.2em; }
+.wr-live-who { display: flex; align-items: center; gap: 0.6em; font-size: 1.3em; font-weight: 700; }
+.wr-count { font-size: 7em; font-weight: 900; line-height: 1; color: var(--c); animation: wr-pop .35s ease; }
+.wr-count-label { font-size: 1.3em; font-weight: 700; opacity: 0.8; margin-top: -0.2em; }
+@keyframes wr-pop { from { transform: scale(1.4); } to { transform: scale(1); } }
+.wr-log { display: flex; flex-wrap: wrap; gap: 0.5em; justify-content: center; margin-top: 1em; max-width: 52em; }
+.wr-word { padding: 0.3em 0.8em; border-radius: 999px; font-weight: 800; font-size: 1.1em; background: rgba(255,255,255,0.12); }
+.wr-word.got { background: #06d6a0; color: #10302a; }
+.wr-word.skip { opacity: 0.6; text-decoration: line-through; }
+.wr-word.buzz { background: #ef476f; color: #fff; }
+
+/* Game roulette */
+.roulette { background: rgba(10, 8, 30, 0.6); border: 2px solid var(--accent); border-radius: 20px; padding: 0.6em 0 0.9em; margin: 0.4em 0 0.6em; overflow: hidden; animation: slide-up .3s ease both; }
+.roulette-title { text-align: center; margin: 0 0 0.4em; font-size: 1.4em; }
+.roulette-window { position: relative; overflow: hidden; height: 128px; mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.roulette-marker { position: absolute; left: 50%; top: 0; bottom: 0; width: 200px; transform: translateX(-50%); border: 4px solid var(--accent); border-radius: 16px; z-index: 2; box-shadow: 0 0 1.4em rgba(255, 214, 10, .5); pointer-events: none; }
+.roulette-reel { display: flex; will-change: transform; }
+.reel-card { flex: none; width: 184px; margin: 8px; height: 112px; border-radius: 14px; display: grid; place-items: center; align-content: center; gap: 0.2em; color: #1a1336; background: var(--card-bg, #fff); text-align: center; padding: 0 0.4em; }
+.reel-icon { font-size: 2.4em; line-height: 1; }
+.reel-title { font-weight: 900; font-size: 1.05em; }
+.spin-btn { font-weight: 800; }
+
+/* Medals */
+.strip-medals { font-weight: 800; font-size: 0.9em; white-space: nowrap; }
+.lb-medals { font-weight: 800; min-width: 5em; text-align: right; white-space: nowrap; }
+.game-wordrush { background: linear-gradient(135deg, #ffafcc, #ff4d6d); }
+/* keep the roulette reel and the medal table inside their columns */
+.lobby { grid-template-columns: 34% minmax(0, 1fr); }
+.lobby-main { min-width: 0; }
+.roulette { width: 100%; box-sizing: border-box; min-width: 0; }
+.results { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.results-side { min-width: 0; width: 100%; }
+.results-side .leaderboard { width: 100%; box-sizing: border-box; padding: 0; }
+.lb-medals { min-width: 0; font-size: 0.85em; }

@@ -81,6 +81,8 @@ export class GameModule {
   /** Spoken standings after a round: who took the lead, or who is still out in front. */
   recap() {
     if (this.isFinal ? this.isFinal() : this.mult > 1) return; // the winner line follows the final round
+    const teams = this.ctx.teams?.();
+    if (teams) { this.teamRecap(teams); return; }
     const s = (this.ctx.gameScores?.() || []).filter((x) => x.score > 0);
     if (!s.length) return;
     const top = s.filter((x) => x.score === s[0].score);
@@ -96,6 +98,20 @@ export class GameModule {
     if (changed) this.say(pick([`${names} takes the lead!`, `${names} jumps into first place!`, `New leader: ${names}!`]));
     else if (s[1] && s[0].score - s[1].score <= 300) this.say(`${names} is still on top, but ${this.names([s[1].id])} is right behind!`);
     else if (Math.random() < 0.5) this.say(pick([`${names} is still out in front.`, `${names} holds on to first place.`]));
+  }
+
+  /** Team play: which team is ahead, and by how much. */
+  teamRecap([a, b]) {
+    if (!a.score && !b.score) return;
+    const key = a.score === b.score ? 'tie' : String(a.id);
+    const changed = key !== this._teamKey;
+    this._teamKey = key;
+    const n = (x) => x.toLocaleString('en-US');
+    if (a.score === b.score) { if (changed) this.say(`The teams are tied at ${n(a.score)}!`); return; }
+    const gap = a.score - b.score;
+    if (changed) this.say(pick([`The ${a.name} take the lead, ${n(a.score)} to ${n(b.score)}!`, `${a.name} pull ahead by ${n(gap)}!`]));
+    else if (gap <= 500) this.say(`${a.name} still lead, but only by ${n(gap)}. Come on, ${b.short}!`);
+    else if (Math.random() < 0.6) this.say(pick([`${a.name} lead by ${n(gap)}.`, `${a.name} are out in front, ${n(a.score)} to ${n(b.score)}.`]));
   }
 
   /** Helper used by every game: switch phase, set the deadline, arm the timer. */
