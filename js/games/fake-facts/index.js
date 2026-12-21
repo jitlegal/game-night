@@ -25,7 +25,7 @@ export default class FakeFacts extends GameModule {
     this.round = 0;
   }
 
-  onStart() { this.nextRound(); }
+  onStart() { this.prefetch(['Final round! Everything is worth double.', ...this.prompts.map((p) => spoken(p.q)), 'Pens down! Now find the truth.']); this.nextRound(); }
 
   get mult() { return this.round === ROUNDS ? 2 : 1; }
   inputId(kind) { return `ff-${this.round}-${kind}`; }

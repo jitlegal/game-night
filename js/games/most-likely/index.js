@@ -30,7 +30,12 @@ export default class MostLikely extends GameModule {
     this.round = 0;
   }
 
-  onStart() { this.nextRound(); }
+  onStart() {
+    this.prefetch(this.prompts.map((_, i) => { this.round = i + 1; return this.q; }));
+    this.round = 0;
+    if (!this.wyr) this.prefetch(this.ctx.activePlayers().map((p) => `The room has spoken: ${p.name}!`));
+    this.nextRound();
+  }
   get mult() { return this.round === ROUNDS ? 2 : 1; }
   get inputId() { return `ml-${this.round}`; }
   get q() {

@@ -44,7 +44,11 @@ export default class ClosestGuess extends GameModule {
     this.round = 0;
   }
 
-  onStart() { this.nextRound(); }
+  onStart() {
+    const lines = this.qs.flatMap((q) => { this.q = q; return [q.q, `The answer is ${this.answerText()}.`]; });
+    this.prefetch([...lines, ...this.ctx.activePlayers().map((p) => `Closest guess goes to ${p.name}.`)]);
+    this.nextRound();
+  }
   get mult() { return this.round === this.rounds ? 2 : 1; }
   get inputId() { return `cg-${this.round}`; }
 

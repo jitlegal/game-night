@@ -15,7 +15,14 @@ const CACHE_NAME = 'gn-announcer-v1';
 export const DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb'; // ElevenLabs premade voice "George"
 export const DEFAULT_MODEL = 'eleven_flash_v2_5';    // low-latency model
 const STALE_MS = 6000;   // drop queued lines that are too old to still make sense
-const MAX_QUEUE = 3;
+const MAX_QUEUE = 2;
+const LIVE_STALE_MS = 5000;  // a live line still waiting to be generated after this is dropped
+const PLAY_STALE_MS = 7000;  // a generated sentence that would start this late is skipped
+/** Short lines most games use; generated once when the voice loads, then cached. */
+const COMMON_LINES = [
+  ...Array.from({ length: 8 }, (_, i) => `Round ${i + 1}.`), 'Final round, double points!', 'Last question, double points!',
+  'Pens down! Now find the truth.', 'Time to vote.', 'What does this mean?', 'Vote for your favorite card!', 'Judge, pick your favorite.',
+]; 
 const SETTINGS_VERSION = 2; // v2: the natural Kokoro voice became the default
 
 /** Kokoro voices worth offering, best first. */
@@ -54,17 +61,28 @@ class Announcer {
     this.playing = false;
     this.muted = false;
     this.mem = new Map();          // cache key -> object URL
-    this.charsUsed = 0;            // ElevenLabs characters requested this session
+    this.charsUsed = 0;
+    this.stored = 0;            // ElevenLabs characters requested this session
     this.lastError = null;
     this.audio = typeof Audio !== 'undefined' ? new Audio() : null;
-    // Kokoro worker state: idle | loading | ready | error
-    this.kokoro = { state: 'idle', pct: 0, error: null, worker: null, pending: new Map(), seq: 0, listeners: new Set() };
+    // Kokoro worker state: idle | loading | ready | error. Jobs run one at a time, live lines first.
+    this.kokoro = { state: 'idle', pct: 0, error: null, worker: null, jobs: [], busy: null, seq: 0, listeners: new Set(), device: 'cpu' };
   }
 
   configure(settings) {
+    const before = this.settings.kokoroDevice;
     this.settings = { ...this.settings, ...settings };
     saveAnnouncerSettings(this.settings);
+    if (before !== undefined && before !== this.settings.kokoroDevice && this.kokoro.worker) this._resetKokoro();
     if (this.settings.mode === 'kokoro') this.warmup();
+  }
+
+  _resetKokoro() {
+    const k = this.kokoro;
+    k.worker?.terminate();
+    for (const j of k.jobs) j.reject(new Error('voice restarted'));
+    k.busy?.reject(new Error('voice restarted'));
+    Object.assign(k, { state: 'idle', pct: 0, error: null, worker: null, jobs: [], busy: null });
   }
 
   /** Starts loading the Kokoro voice in the background (no-op if already loading or loaded). */
@@ -77,18 +95,27 @@ class Announcer {
     k.state = 'loading';
     k.worker.onmessage = ({ data }) => {
       if (data.type === 'progress') { k.pct = data.pct; this._emit(); }
-      else if (data.type === 'ready') { k.state = 'ready'; k.pct = 100; this._emit(); }
+      else if (data.type === 'ready') { k.state = 'ready'; k.pct = 100; k.device = data.device; k.threads = data.threads; this._emit(); this.prefetch(COMMON_LINES, { urgent: false }); this._pump(); }
       else if (data.type === 'error') { k.state = 'error'; k.error = data.error; k.worker?.terminate(); k.worker = null; this._emit(); }
       else if (data.type === 'audio') {
-        const p = k.pending.get(data.id);
-        k.pending.delete(data.id);
-        if (!p) return;
-        if (data.error) p.reject(new Error(data.error));
-        else p.resolve(new Blob([data.wav], { type: 'audio/wav' }));
+        const job = k.busy;
+        k.busy = null;
+        if (job && job.id === data.id) {
+          if (!data.error) {
+            // speed = seconds of speech made per second of work (above 1 keeps up with the game)
+            const audioSec = (data.wav.byteLength - 44) / 2 / 24000;
+            const s = audioSec / Math.max(0.05, (Date.now() - job.sentAt) / 1000);
+            k.speed = k.speed ? k.speed * 0.7 + s * 0.3 : s;
+            this._emit();
+          }
+          if (data.error) job.reject(new Error(data.error));
+          else job.resolve(new Blob([data.wav], { type: 'audio/wav' }));
+        }
+        this._pump();
       }
     };
     k.worker.onerror = (e) => { k.state = 'error'; k.error = e.message || 'Voice worker failed'; k.worker = null; this._emit(); };
-    k.worker.postMessage({ type: 'load' });
+    k.worker.postMessage({ type: 'load', device: this.settings.kokoroDevice === 'gpu' ? 'gpu' : 'cpu' });
     this._emit();
   }
 
@@ -99,11 +126,48 @@ class Announcer {
   /** Splits a line into sentences so the first one can play while the next is still generating. */
   _sentences(text) { return text.split(/(?<=[.!?])\s+(?=\S)/).map((t) => t.trim()).filter(Boolean); }
 
-  _kokoroClip(text) {
-    const voice = this.settings.kokoroVoice || 'af_heart';
-    const key = `https://gn-announcer.local/kokoro/${voice}/${encodeURIComponent(text)}`;
-    if (this.mem.has(key)) return this.mem.get(key);
+  /**
+   * Generates lines ahead of time (e.g. the next round's question) so they play with no delay.
+   * Prefetch jobs only run when no live line is waiting. Clips are kept in memory and Cache Storage.
+   */
+  prefetch(texts, { urgent = true } = {}) {
+    if (this.settings.mode !== 'kokoro' || this.muted) return;
+    // Urgent batches (the game in progress) jump ahead of older prefetches (e.g. intros for games not picked).
+    this._prefetchRank = (this._prefetchRank || 0) + 1;
+    const rank = urgent ? this._prefetchRank : -this._prefetchRank;
+    for (const t of [].concat(texts || [])) for (const s of this._sentences(speakable(t))) this._kokoroClip(s, { live: false, rank }).catch(() => {});
+  }
+
+  /** Sends the next job to the worker: the oldest live line first, then prefetches. Drops live lines that went stale. */
+  _pump() {
     const k = this.kokoro;
+    if (k.busy || !k.worker || k.state !== 'ready') return;
+    const now = Date.now();
+    k.jobs = k.jobs.filter((j) => {
+      if (j.live && now - j.at > LIVE_STALE_MS) { j.reject(new Error('stale')); return false; }
+      return true;
+    });
+    let i = k.jobs.findIndex((j) => j.live);
+    if (i < 0) { // no live line waiting: the newest urgent batch first, in its own order
+      const top = Math.max(...k.jobs.map((j) => j.rank ?? 0));
+      i = k.jobs.findIndex((j) => (j.rank ?? 0) === top);
+    }
+    const job = k.jobs.splice(i, 1)[0];
+    if (!job) return;
+    job.id = ++k.seq;
+    job.sentAt = Date.now();
+    k.busy = job;
+    k.worker.postMessage({ type: 'say', id: job.id, text: job.text, voice: job.voice, speed: 1.08 });
+  }
+
+  _kokoroClip(text, { live = true, rank = 0 } = {}) {
+    const voice = this.settings.kokoroVoice || 'af_heart';
+    const key = `https://gn-announcer.local/kokoro2/${voice}/${encodeURIComponent(text)}`;
+    const k = this.kokoro;
+    if (this.mem.has(key)) {
+      if (live) { const j = k.jobs.find((x) => x.key === key); if (j && !j.live) { j.live = true; j.at = Date.now(); this._pump(); } }
+      return this.mem.get(key);
+    }
     const pending = (async () => {
       const cache = typeof caches !== 'undefined' ? await caches.open(CACHE_NAME).catch(() => null) : null;
       const hit = cache && (await cache.match(key).catch(() => null));
@@ -111,12 +175,11 @@ class Announcer {
       if (hit) blob = await hit.blob();
       else {
         if (!k.worker) throw new Error('Kokoro voice is not loaded');
-        const id = ++k.seq;
         blob = await new Promise((resolve, reject) => {
-          k.pending.set(id, { resolve, reject });
-          k.worker.postMessage({ type: 'say', id, text, voice, speed: 1.05 });
+          k.jobs.push({ key, text, voice, live, rank, at: Date.now(), resolve, reject });
+          this._pump();
         });
-        if (cache) cache.put(key, new Response(blob.slice(0), { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
+        if (cache) this._store(cache, key, blob);
       }
       return URL.createObjectURL(blob);
     })();
@@ -125,10 +188,24 @@ class Announcer {
     return pending;
   }
 
-  async _playKokoro(text) {
+  /** Keeps the clip cache from growing forever: about the newest 600 clips survive. */
+  async _store(cache, key, blob) {
+    try {
+      await cache.put(key, new Response(blob.slice(0), { headers: { 'Content-Type': 'audio/wav' } }));
+      if (++this.stored % 50 !== 0) return;
+      const keys = await cache.keys();
+      for (const r of keys.slice(0, Math.max(0, keys.length - 600))) await cache.delete(r);
+    } catch { /* ignore */ }
+  }
+
+  async _playKokoro(text, at = Date.now()) {
     const clips = this._sentences(text).map((t) => this._kokoroClip(t));
     clips.forEach((c) => c.catch(() => {}));
-    for (const c of clips) await this._playUrl(c);
+    for (const c of clips) {
+      const url = await c;
+      if (Date.now() - at > PLAY_STALE_MS) return; // too late to still make sense; skip the rest
+      await this._playUrl(url);
+    }
   }
 
   get kokoroReady() { return this.settings.mode === 'kokoro' && this.kokoro.state === 'ready'; }
@@ -153,7 +230,7 @@ class Announcer {
     this.queue.push({ text, at: Date.now() });
     while (this.queue.length > MAX_QUEUE) this.queue.shift();
     if (this.settings.mode === 'elevenlabs') this._fetchClip(this.queue.at(-1).text).catch(() => {}); // prefetch
-    if (this.kokoroReady) this._sentences(this.queue.at(-1).text).forEach((t) => this._kokoroClip(t).catch(() => {}));
+    if (this.kokoroReady) { const it = this.queue.at(-1); this._sentences(it.text).forEach((t) => this._kokoroClip(t).catch(() => {})); }
     if (this.settings.mode === 'kokoro') this.warmup();
     this._next();
   }
@@ -173,7 +250,7 @@ class Announcer {
           await this._speakBrowser(item.text);
         }
       } else if (this.kokoroReady) {
-        try { await this._playKokoro(item.text); } catch (err) { this.lastError = err.message; await this._speakBrowser(item.text); }
+        try { await this._playKokoro(item.text, item.at); } catch (err) { if (err.message !== 'stale') this.lastError = err.message; }
       } else {
         await this._speakBrowser(item.text);
       }

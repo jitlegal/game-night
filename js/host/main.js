@@ -87,7 +87,7 @@ async function openRoom() {
   server.attach(transport);
   transport.onStatus = (s) => { ui.signaling = s; draw(); };
 
-  engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => announcer.say(t), onRender: draw, onChange: saveSession });
+  engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => announcer.say(t), prefetch: (t) => announcer.prefetch(t), onRender: draw, onChange: saveSession });
   engine.answerScale = loadAnswerScale();
   if (announcer.settings.mode === 'kokoro') announcer.warmup();
   server.on('roster', saveSession);
@@ -140,7 +140,7 @@ function lobbyStage() {
         Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
       h('div.pick-row', h('h2.pick-title', 'Pick a game'), answerTimePicker()),
       h('div.game-cards', engine.gameAvailability().map((g) =>
-        h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => { if (g.variants?.length > 1) { ui.variantFor = g.id; draw(); } else engine.startGame(g.id); } },
+        h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => { if (g.variants?.length > 1) { ui.variantFor = g.id; announcer.prefetch(engine.introLines(g.id)); draw(); } else engine.startGame(g.id); } },
           h('div.game-card-icon', g.icon),
           h('div.game-card-title', g.title),
           h('div.game-card-tag', g.tagline),
@@ -231,8 +231,12 @@ function announcerSection() {
       h('label.field', h('span', 'Voice'),
         h('select', { onchange: (e) => { f.kokoroVoice = e.target.value; } },
           KOKORO_VOICES.map(([id, label]) => h('option', { key: id, value: id, selected: (f.kokoroVoice || 'af_heart') === id }, label)))),
+      h('label.field', h('span', 'Engine'),
+        h('select', { onchange: (e) => { f.kokoroDevice = e.target.value; } },
+          h('option', { value: 'cpu', selected: f.kokoroDevice !== 'gpu' }, 'Processor (about 90 MB download)'),
+          h('option', { value: 'gpu', selected: f.kokoroDevice === 'gpu' }, 'Graphics card: faster on most laptops (about 330 MB download)'))),
       h('p.hint', kokoroStatus()),
-      h('p.hint', 'Kokoro is an open-source neural voice that runs right here in this browser: free, no account or key. The first time, it downloads about 90 MB, which this browser then keeps. Until it is ready, the built-in voice fills in.'))
+      h('p.hint', 'Kokoro is an open-source neural voice that runs right here in this browser: free, no account or key. The model downloads once and this browser keeps it. Upcoming questions are prepared ahead of time. If the voice falls behind on a slower computer, try the graphics card engine, or plug the laptop in.'))
       : null,
     f.mode === 'browser' ? h('div.settings-fields',
       h('label.field', h('span', 'Voice'),
@@ -254,11 +258,16 @@ function announcerSection() {
       } }, '▶ Test voice')));
 }
 
-function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE, browserVoice: f.browserVoice || '', kokoroVoice: f.kokoroVoice || 'af_heart' }; }
+function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE, browserVoice: f.browserVoice || '', kokoroVoice: f.kokoroVoice || 'af_heart', kokoroDevice: f.kokoroDevice === 'gpu' ? 'gpu' : 'cpu' }; }
 
 function kokoroStatus() {
   const k = announcer.kokoro;
-  if (k.state === 'ready') return '✅ Natural voice loaded.';
+  if (k.state === 'ready') {
+    const engineName = k.device === 'gpu' ? 'graphics card' : `processor, ${k.threads > 1 ? `${k.threads} threads` : '1 thread'}`;
+    const speed = k.speed ? ` Speed: ${k.speed.toFixed(1)}× real time${k.speed < 1.5 ? ' (slow: some lines will be skipped to stay in sync' + (announcer.settings.kokoroDevice === 'gpu' ? ')' : '. Try the graphics card engine.)') : ' (keeps up fine)'}.` : '';
+    const noGpu = announcer.settings.kokoroDevice === 'gpu' && k.device !== 'gpu' ? ' No usable graphics card was found, so it is using the processor.' : '';
+    return `✅ Natural voice loaded (${engineName}).${noGpu}${speed}`;
+  }
   if (k.state === 'loading') return k.pct > 0 && k.pct < 100 ? `⏳ Downloading the voice: ${k.pct}%` : '⏳ Loading the voice…';
   if (k.state === 'error') return `⚠ The natural voice could not load (${k.error}). The built-in voice is filling in.`;
   return 'The voice loads in the background when you save.';

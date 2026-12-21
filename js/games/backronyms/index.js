@@ -52,7 +52,7 @@ export default class Backronyms extends GameModule {
     this.round = 0;
   }
 
-  onStart() { this.nextRound(); }
+  onStart() { this.prefetch(['Pens down! Vote for your favorite.']); this.nextRound(); }
   get mult() { return this.round === ROUNDS ? 2 : 1; }
   get theme() { return this.themes[this.round - 1]; }
 

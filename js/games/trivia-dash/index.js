@@ -44,6 +44,10 @@ export default class TriviaDash extends GameModule {
   }
 
   onStart() {
+    const names = this.ctx.activePlayers().map((p) => p.name);
+    // In the order they'll be needed: first question and answer, the winner lines, then the rest.
+    const qa = this.qs.flatMap((q) => [q.q, `It's ${q.a}!`]);
+    this.prefetch([...qa.slice(0, 2), 'Nobody got that one.', ...names.map((n) => `Fastest right answer: ${n}.`), ...qa.slice(2)]);
     this.say({ classic: 'Eight questions. Right answers score, fast answers score more!', lightning: 'Lightning round! Twelve questions, eight seconds each. Go go go!', survival: 'Survival mode! One wrong answer and you are out.' }[this.mode]);
     this.setPhase('intro', T.intro, () => this.nextRound());
   }

@@ -9,6 +9,22 @@
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/host.css">
   <script>if (!/\/$/.test(location.pathname) && !/\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search);</script>
+  <script>
+    // Turn on cross-origin isolation (via ../coi-sw.js) so the announcer voice can use several CPU threads.
+    // Chromium and Firefox only; reloads once the first time. ?coi=0 turns it off.
+    (function () {
+      var off = /[?&]coi=0\b/.test(location.search);
+      var ok = 'serviceWorker' in navigator && window.isSecureContext && (window.chrome || window.netscape);
+      if (!ok) return;
+      if (off) { navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { if (/coi-sw\.js$/.test(r.active && r.active.scriptURL)) r.unregister(); }); }); return; }
+      if (window.crossOriginIsolated) { sessionStorage.removeItem('gn-coi-reload'); return; }
+      navigator.serviceWorker.register('../coi-sw.js', { scope: '../' }).then(function (reg) {
+        var reload = function () { if (!sessionStorage.getItem('gn-coi-reload')) { sessionStorage.setItem('gn-coi-reload', '1'); location.reload(); } };
+        if (navigator.serviceWorker.controller) reload();
+        else navigator.serviceWorker.addEventListener('controllerchange', reload);
+      }).catch(function () {});
+    })();
+  </script>
   <script src="../vendor/peerjs.min.js"></script>
   <script src="../vendor/qrcode.js"></script>
   <script type="module" src="../js/host/main.js"></script>

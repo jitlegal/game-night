@@ -27,7 +27,11 @@ export default class PollPosition extends GameModule {
     this.round = 0;
   }
 
-  onStart() { this.nextRound(); }
+  onStart() {
+    const n = this.ctx.activePlayers().length;
+    this.prefetch(['Answer, then guess how many of you said yes.', ...this.qs, 'Nobody guessed it exactly.', ...Array.from({ length: n + 1 }, (_, i) => `${i} out of ${n} said yes!`)]);
+    this.nextRound();
+  }
   get mult() { return this.round === ROUNDS ? 2 : 1; }
   get q() { return this.qs[this.round - 1]; }
   id(kind) { return `pp-${kind}-${this.round}`; }

@@ -37,6 +37,7 @@ export default class PunchlineCards extends GameModule {
     this.rounds = this.room ? 5 : Math.max(3, Math.min(8, this.judges.length));
     this.prompts = freshPick('punchline', PROMPTS, this.rounds).picked;
     this.deck = shuffle(ANSWERS);
+    this.prefetch(this.prompts.map((p) => p.replace(/_{2,}/g, 'blank')));
     this.say(this.room ? 'Punchline Cards, room votes! Play your funniest card, then vote for your favorite.' : 'Punchline Cards! Play your funniest card, and the judge picks the winner.');
     this.nextRound();
   }

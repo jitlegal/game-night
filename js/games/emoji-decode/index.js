@@ -74,6 +74,8 @@ export default class EmojiDecode extends GameModule {
   }
 
   onStart() {
+    this.prefetch(['What does this mean?', 'Nobody got that one.', ...this.qs.map((q) => `It's ${q.a}!`),
+      ...this.ctx.activePlayers().map((p) => `First to crack it: ${p.name}.`)]);
     this.say('Emoji Decode! Work out what the emoji mean, and type it on your phone. Fast answers score more.');
     this.setPhase('intro', T.intro, () => this.nextRound());
   }

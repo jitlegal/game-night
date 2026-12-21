@@ -54,7 +54,11 @@ export default class SecretSpy extends GameModule {
     this.decoy = ctx.variant === 'decoy';
   }
 
-  onStart() { this.nextRound(); }
+  onStart() {
+    this.prefetch(['Check your phone, and keep it secret!', 'Everyone, type one word that hints at the secret word. Not too obvious!',
+      'Here are the clues. Which one sounds fishy?', 'Time to vote. Who is the spy?', ...this.words.map((w) => `The category is ${w.cat}.`)]);
+    this.nextRound();
+  }
   get mult() { return this.round === this.rounds ? 2 : 1; }
   get cat() { return this.words[this.round - 1].cat; }
   get word() { return this.words[this.round - 1].word; }

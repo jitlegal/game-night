@@ -32,6 +32,9 @@ export class GameModule {
   /** Announcer line (spoken on the TV). Safe to call anywhere; queued and skipped if stale. */
   say(text) { this.ctx.announce?.(text); }
 
+  /** Announcer lines this game will say later (questions, fixed phrases). Generated ahead so they play on time. */
+  prefetch(texts) { this.ctx.prefetch?.(texts); }
+
   /** Display names for player ids, joined for speech: "Ana, Ben and Cy". */
   names(ids) {
     const n = ids.map((id) => this.ctx.player(id)?.name).filter(Boolean);

@@ -21,11 +21,12 @@ export function listNames(names) {
 }
 
 export class GameEngine {
-  constructor({ server, games, sfx = () => {}, announce = () => {}, onRender = () => {}, onChange = () => {}, timeScale = 1, now = hostNow }) {
+  constructor({ server, games, sfx = () => {}, announce = () => {}, prefetch = () => {}, onRender = () => {}, onChange = () => {}, timeScale = 1, now = hostNow }) {
     this.server = server;
     this.games = games;
     this.sfxFn = sfx;
     this.announceFn = announce;
+    this.prefetchFn = prefetch;
     this.answerScale = 1; // multiplies answer/draw/vote timers only (Host lobby setting)
     this.onRender = onRender;
     this.onChange = onChange;
@@ -53,6 +54,8 @@ export class GameEngine {
   sfx(name) { this.sfxFn(name); }
 
   announce(text) { try { this.announceFn(text); } catch { /* never let speech break the game */ } }
+  /** Lets the announcer prepare lines it will need soon (e.g. upcoming questions), so they play on time. */
+  prefetch(texts) { try { this.prefetchFn(texts); } catch { /* ignore */ } }
 
   vipId() { return this.server.connected()[0]?.id || null; }
 
@@ -160,6 +163,17 @@ export class GameEngine {
     return res;
   }
 
+  /** What the announcer says when a game starts. */
+  introLine(G, variant = null) {
+    const variants = G.meta.variants || [];
+    const isDefault = !variant || variant === variants[0];
+    const blurb = isDefault ? G.meta.tagline : `${variant.label} mode. ${variant.desc || ''}`;
+    return `Let's play ${G.meta.title}! ${blurb ? `${blurb.replace(/[.!?]*$/, '')}.` : ''}`.trim();
+  }
+
+  /** Intro lines (every mode) for one game, or all games: prepared while the host picks a mode. */
+  introLines(id) { return this.games.filter((G) => !id || G.meta.id === id).flatMap((G) => [this.introLine(G), ...(G.meta.variants || []).slice(1).map((v) => this.introLine(G, v))]); }
+
   /** Starts a game. `variantId` picks one of meta.variants (the first is the default). */
   startGame(id, variantId) {
     const G = this.games.find((g) => g.meta.id === id);
@@ -179,9 +193,7 @@ export class GameEngine {
     this.phase = 'game';
     this.mod = new G(this.makeCtx());
     this.sfx('start');
-    const isDefault = !variant || variant === variants[0];
-    const blurb = isDefault ? G.meta.tagline : `${variant.label} mode. ${variant.desc || ''}`;
-    this.announce(`Let's play ${G.meta.title}! ${blurb ? `${blurb.replace(/[.!?]*$/, '')}.` : ''}`.trim());
+    this.announce(this.introLine(G, variant));
     this._safe(() => this.mod.onStart());
     this.invalidate();
     return { ok: true };
@@ -267,6 +279,7 @@ export class GameEngine {
       sfx: (name) => engine.sfx(name),
       answerTime: (ms) => Math.round(ms * engine.answerScale),
       announce: (text) => { if (alive) engine.announce(text); },
+      prefetch: (texts) => { if (alive) engine.prefetch(texts); },
       end: () => { alive = false; engine.endGame(); },
     };
     return ctx;

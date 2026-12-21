@@ -106,7 +106,11 @@ export default class FastFingers extends GameModule {
     this.lastResults = null;
   }
 
-  onStart() { this.nextRound(); }
+  onStart() {
+    this.prefetch(['Quick Draw. Tap the moment you see draw, and watch out for fakes.', 'Quick Draw. Tap the moment you see draw.', 'Button Mash! Get those thumbs ready.',
+      'Quick Math. Fast fingers, sharp brains.', 'Stop the Clock. Tap at exactly ten seconds. No peeking!', 'Odd One Out. Find the tile with the different emoji.']);
+    this.nextRound();
+  }
 
   get round() { return this.rounds[this.r]; }
   get tapId() { return `qd-${this.r}`; }
