@@ -28,27 +28,35 @@ export function parseGuess(raw) {
 export const fmt = (n) => (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { maximumFractionDigits: 3 }));
 
 export default class ClosestGuess extends GameModule {
-  static meta = { id: 'closest', title: 'Closest Guess', tagline: 'Estimate the number, beat the room', icon: '🎯', minPlayers: 1, maxPlayers: 10 };
+  static meta = { id: 'closest', title: 'Closest Guess', tagline: 'Estimate the number, beat the room', icon: '🎯', minPlayers: 1, maxPlayers: 10,
+    variants: [
+      { id: 'classic', label: 'Classic', desc: 'Five questions about all kinds of numbers.' },
+      { id: 'years', label: 'Time travel', desc: 'Five "what year was it?" questions. Every year off counts.' },
+      { id: 'quick', label: 'Quick fire', desc: 'Eight questions, 15 seconds each. Go with your gut.' },
+    ] };
 
   constructor(ctx) {
     super(ctx);
-    this.qs = freshPick('closest', QUESTIONS, ROUNDS).picked;
+    this.mode = ['years', 'quick'].includes(ctx.variant) ? ctx.variant : 'classic';
+    this.rounds = this.mode === 'quick' ? 8 : ROUNDS;
+    const pool = this.mode === 'years' ? QUESTIONS.filter((q) => q.year) : QUESTIONS;
+    this.qs = freshPick(this.mode === 'years' ? 'closest-years' : 'closest', pool, this.rounds).picked;
     this.round = 0;
   }
 
   onStart() { this.nextRound(); }
-  get mult() { return this.round === ROUNDS ? 2 : 1; }
+  get mult() { return this.round === this.rounds ? 2 : 1; }
   get inputId() { return `cg-${this.round}`; }
 
   nextRound() {
     this.round++;
-    if (this.round > ROUNDS) { this.ctx.end(); return; }
+    if (this.round > this.rounds) { this.ctx.end(); return; }
     this.q = this.qs[this.round - 1];
     this.guesses = new Map();
     this.rows = null;
     this.deltas = new Map();
     this.say(`${this.mult > 1 ? 'Final round, double points!' : `Round ${this.round}.`} ${this.q.q}`);
-    this.setPhase('intro', T.intro, () => this.setPhase('guess', this.answerMs(T.guess), () => this.reveal()));
+    this.setPhase('intro', T.intro, () => this.setPhase('guess', this.answerMs(this.mode === 'quick' ? 15000 : T.guess), () => this.reveal()));
   }
 
   error(g) { return this.q.year ? Math.abs(g - this.q.a) : Math.abs(g - this.q.a) / Math.max(Math.abs(this.q.a), 1e-9); }
@@ -92,7 +100,7 @@ export default class ClosestGuess extends GameModule {
   answerText() { return `${this.fmt(this.q.a)}${this.q.unit ? ` ${this.q.unit}` : ''}`; }
 
   getControllerView(pid) {
-    const label = `Round ${this.round} of ${ROUNDS}${this.mult > 1 ? ' · double points' : ''}`;
+    const label = `Round ${this.round} of ${this.rounds}${this.mult > 1 ? ' · double points' : ''}`;
     switch (this.phase) {
       case 'intro':
         return { type: 'wait', emoji: '🎯', title: label, message: 'Get ready to guess a number', haptic: { id: `cg-${this.round}`, pattern: [30] } };
@@ -109,7 +117,7 @@ export default class ClosestGuess extends GameModule {
 
   getHostView() {
     const players = this.ctx.activePlayers();
-    const header = h('div.game-header', h('span.game-chip', `🎯 Closest Guess · Round ${this.round}/${ROUNDS}`),
+    const header = h('div.game-header', h('span.game-chip', `🎯 Closest Guess${this.ctx.variantLabel ? ` · ${this.ctx.variantLabel}` : ''} · Round ${this.round}/${this.rounds}`),
       this.mult > 1 ? h('span.game-chip.hot', 'Double points') : null, timer(this.deadline));
     let body;
     if (this.phase === 'intro') body = phaseTitle(`Round ${this.round}`, 'Closest guess wins. Exact answers get a bonus!');

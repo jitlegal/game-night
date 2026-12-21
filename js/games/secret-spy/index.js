@@ -6,6 +6,8 @@
  *   - If the spy is caught, they get one guess at the word from a list: right scores them 1000,
  *     wrong gives every agent a 500 bonus.
  * One round per player (3 to 6), each with a different spy; the last round is worth double.
+ * "Decoy word" mode: the spy is not told. They get a different word from the same category and
+ * have to work out from the clues that their word is the odd one.
  */
 import { h } from '../../core/vdom.js';
 import { cleanText, shuffle } from '../../core/util.js';
@@ -35,7 +37,11 @@ export function clueProblem(clue, word, isSpy) {
 }
 
 export default class SecretSpy extends GameModule {
-  static meta = { id: 'secretspy', title: 'Secret Spy', tagline: 'Everyone knows the word but one. Find the spy.', icon: '🕵️', minPlayers: 3, maxPlayers: 10 };
+  static meta = { id: 'secretspy', title: 'Secret Spy', tagline: 'Everyone knows the word but one. Find the spy.', icon: '🕵️', minPlayers: 3, maxPlayers: 10,
+    variants: [
+      { id: 'classic', label: 'Classic', desc: 'The spy knows they are the spy, but only sees the category.' },
+      { id: 'decoy', label: 'Decoy word', desc: 'The spy gets a different word and is not told. Even the spy has to work it out!' },
+    ] };
 
   constructor(ctx) {
     super(ctx);
@@ -45,6 +51,7 @@ export default class SecretSpy extends GameModule {
     while (this.spyOrder.length < this.rounds) this.spyOrder.push(...shuffle(ids));
     this.words = freshPick('secretspy', POOL, this.rounds).picked.map((s) => { const [cat, word] = s.split('|'); return { cat, word }; });
     this.round = 0;
+    this.decoy = ctx.variant === 'decoy';
   }
 
   onStart() { this.nextRound(); }
@@ -64,6 +71,7 @@ export default class SecretSpy extends GameModule {
     this.guess = null;
     this.caught = false;
     this.deltas = new Map();
+    this.spyWord = this.decoy ? shuffle(CATEGORIES[this.cat].filter((w) => w !== this.word))[0] : null;
     this.say(`${this.mult > 1 ? 'Final round, double points!' : `Round ${this.round}.`} The category is ${this.cat}. Check your phone, and keep it secret!`);
     this.setPhase('intro', T.intro, () => this.startClues());
   }
@@ -105,7 +113,7 @@ export default class SecretSpy extends GameModule {
     this.setPhase('accuse', T.accuse, () => {
       if (this.caught) {
         this.options = shuffle([this.word, ...shuffle(CATEGORIES[this.cat].filter((w) => w !== this.word)).slice(0, GUESS_OPTIONS - 1)]);
-        this.say(`Caught! ${spyName} was the spy. ${spyName}, you get one guess at the secret word.`);
+        this.say(`Caught! ${spyName} was the spy${this.spyWord ? `, with the word ${this.spyWord}` : ''}. ${spyName}, you get one guess at the real word.`);
         this.setPhase('guess', this.answerMs(T.guess), () => this.finish());
       } else this.finish();
     });
@@ -117,7 +125,7 @@ export default class SecretSpy extends GameModule {
     if (!this.caught) {
       this.outcome = 'escape';
       this.add(this.spy, PTS.escape);
-      this.say(`${spyName} was the spy and got away with it! The word was ${this.word}.`);
+      this.say(`${spyName} was the spy and got away with it! The word was ${this.word}${this.spyWord ? `, and ${spyName} had ${this.spyWord}` : ''}.`);
     } else if (this.guess && norm(this.guess) === norm(this.word)) {
       this.outcome = 'steal';
       this.add(this.spy, PTS.steal);
@@ -139,7 +147,7 @@ export default class SecretSpy extends GameModule {
     if (this.phase === 'clue' && a.type === 'submit' && a.id === this.inputId('clue')) {
       if (this.clues.has(pid)) return { ok: false, error: 'Clue already sent' };
       const clue = cleanText(a.text, 20);
-      const problem = clueProblem(clue, this.word, pid === this.spy);
+      const problem = clueProblem(clue, this.wordFor(pid) || this.word, !this.wordFor(pid));
       if (problem) return { ok: false, error: problem };
       this.clues.set(pid, clue);
       this.ctx.sfx('submit');
@@ -174,7 +182,12 @@ export default class SecretSpy extends GameModule {
   }
 
   /** The secret, as this player's phone should show it. */
+  /** The word this player's phone shows, or null for a classic spy (who only sees the category). */
+  wordFor(pid) { return pid === this.spy ? this.spyWord : this.word; }
+
   role(pid) {
+    const w = this.wordFor(pid);
+    if (w && this.decoy) return { emoji: '🤫', title: `The word is: ${w.toUpperCase()}`, message: `Category: ${this.cat}`, sub: 'One player has a different word. Is it you?' };
     return pid === this.spy
       ? { emoji: '🕵️', title: "You're the SPY", message: `Category: ${this.cat}`, sub: "You don't know the word. Blend in!" }
       : { emoji: '🤫', title: `The word is: ${this.word.toUpperCase()}`, message: `Category: ${this.cat}`, sub: 'One of you is the spy. Keep the word secret.' };
@@ -184,26 +197,28 @@ export default class SecretSpy extends GameModule {
     const kicker = `Round ${this.round} of ${this.rounds}${this.mult > 1 ? ' · double points' : ''}`;
     if (!this.players?.includes(pid)) return { type: 'wait', emoji: '⏳', title: 'Sit tight', message: 'You will get a role next round.' };
     const isSpy = pid === this.spy;
+    const knows = isSpy && !this.decoy; // a decoy spy doesn't know until the reveal
+    const myWord = this.wordFor(pid);
     switch (this.phase) {
       case 'intro':
         return { type: 'wait', ...this.role(pid), haptic: { id: this.inputId('role'), pattern: isSpy ? [60, 60, 60] : [40] } };
       case 'clue': {
-        if (this.clues.has(pid)) return { type: 'wait', emoji: '✅', title: `Clue: ${this.clues.get(pid)}`, message: isSpy ? `You're the spy · ${this.cat}` : `Word: ${this.word}`, sub: 'Waiting for the others…', deadline: this.deadline };
+        if (this.clues.has(pid)) return { type: 'wait', emoji: '✅', title: `Clue: ${this.clues.get(pid)}`, message: knows ? `You're the spy · ${this.cat}` : `Word: ${myWord}`, sub: 'Waiting for the others…', deadline: this.deadline };
         return { type: 'text', id: this.inputId('clue'), title: kicker, maxLength: 20, oneWord: true, deadline: this.deadline, submitLabel: 'Send clue',
-          prompt: isSpy ? `🕵️ You're the spy. Fake a clue for: ${this.cat}` : `🤫 Your word: ${this.word.toUpperCase()}`,
-          sub: isSpy ? 'One word that could fit any word in this category.' : 'One word hint. Too obvious and the spy will guess it!',
+          prompt: knows ? `🕵️ You're the spy. Fake a clue for: ${this.cat}` : `🤫 Your word: ${myWord.toUpperCase()}`,
+          sub: knows ? 'One word that could fit any word in this category.' : 'One word hint. Too obvious and the spy will guess it!',
           placeholder: 'One word' };
       }
       case 'clues':
-        return { type: 'wait', emoji: '👀', title: 'Eyes on the TV', message: 'Read the clues. Who sounds unsure?', sub: isSpy ? `You're the spy · ${this.cat}` : `Word: ${this.word}` };
+        return { type: 'wait', emoji: '👀', title: 'Eyes on the TV', message: 'Read the clues. Who sounds unsure?', sub: knows ? `You're the spy · ${this.cat}` : `Word: ${myWord}` };
       case 'vote': {
         if (this.votes.has(pid)) return { type: 'wait', emoji: '🗳️', title: 'Vote locked in', message: this.ctx.player(this.votes.get(pid))?.name || '', sub: 'Waiting for the others…', deadline: this.deadline };
-        return { type: 'choices', id: this.inputId('vote'), title: kicker, prompt: isSpy ? 'Vote for someone else to throw them off!' : 'Who is the spy?', deadline: this.deadline,
+        return { type: 'choices', id: this.inputId('vote'), title: kicker, prompt: knows ? 'Vote for someone else to throw them off!' : this.decoy ? 'Whose clue doesn\'t fit? (It might be you!)' : 'Who is the spy?', deadline: this.deadline,
           options: this.players.filter((id) => id !== pid).map((id) => this.ctx.player(id)).filter(Boolean)
             .map((p) => ({ id: `p:${p.id}`, label: `${p.avatar} ${p.name}${this.clues.has(p.id) ? ` · "${this.clues.get(p.id)}"` : ''}` })) };
       }
       case 'accuse':
-        return { type: 'wait', emoji: isSpy ? (this.caught ? '😱' : '😏') : '🥁', title: 'Eyes on the TV', message: isSpy ? (this.caught ? 'They found you! Get ready to guess the word.' : 'So far so good…') : 'Who did the room pick?' };
+        return { type: 'wait', emoji: knows ? (this.caught ? '😱' : '😏') : '🥁', title: 'Eyes on the TV', message: knows ? (this.caught ? 'They found you! Get ready to guess the word.' : 'So far so good…') : 'Who did the room pick?' };
       case 'guess':
         if (isSpy && !this.guess) return { type: 'choices', id: this.inputId('guess'), title: 'Last chance!', prompt: `Guess the secret word (${this.cat})`, deadline: this.deadline, options: this.options.map((w) => ({ id: w, label: w })) };
         return { type: 'wait', emoji: '🤞', title: isSpy ? `You guessed: ${this.guess}` : 'The spy is guessing…', message: isSpy ? 'Fingers crossed!' : 'If they get the word, they steal the round.', deadline: this.deadline };
@@ -268,7 +283,8 @@ export default class SecretSpy extends GameModule {
         break;
       case 'reveal': {
         const line = { escape: `${spyName} got away with it! 🕵️`, steal: `${spyName} guessed the word! 🕵️`, caught: 'The agents win the round! 🎉' }[this.outcome];
-        body = h('div.ff-stage', h('div.ss-word', h('span.ss-word-label', 'The secret word was'), h('span.ss-word-value', this.word)),
+        body = h('div.ff-stage', h('div.ss-word', h('span.ss-word-label', 'The secret word was'), h('span.ss-word-value', this.word),
+            this.spyWord ? h('span.ss-word-label', `${spyName}'s decoy word: ${this.spyWord}`) : null),
           h('h2.section-title', line), this.clueCards({ showVotes: true, showSpy: true }));
         break;
       }

@@ -140,11 +140,11 @@ function lobbyStage() {
         Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
       h('div.pick-row', h('h2.pick-title', 'Pick a game'), answerTimePicker()),
       h('div.game-cards', engine.gameAvailability().map((g) =>
-        h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => engine.startGame(g.id) },
+        h(`button.game-card.game-${g.id}`, { key: g.id, disabled: !g.ok, onclick: () => { if (g.variants?.length > 1) { ui.variantFor = g.id; draw(); } else engine.startGame(g.id); } },
           h('div.game-card-icon', g.icon),
           h('div.game-card-title', g.title),
           h('div.game-card-tag', g.tagline),
-          h('div.game-card-note', g.ok ? `${g.minPlayers}–${g.maxPlayers} players` : g.note))))));
+          h('div.game-card-note', g.ok ? `${g.minPlayers}–${g.maxPlayers} players${g.variants?.length > 1 ? ` · ${g.variants.length} modes` : ''}` : g.note))))));
 }
 
 /** Lobby control: how long players get to type, draw, pick and vote. Reflex rounds are not affected. */
@@ -302,6 +302,24 @@ function settingsModal() {
         } }, 'Save'))));
 }
 
+function variantModal() {
+  const g = engine?.gameAvailability().find((x) => x.id === ui.variantFor);
+  if (!g || engine.phase !== 'lobby') { ui.variantFor = null; return null; }
+  const n = server.connected().length;
+  const close = () => { ui.variantFor = null; draw(); };
+  return h('div.modal-backdrop', { onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+    h('div.modal.variants',
+      h('h2', `${g.icon} ${g.title}`),
+      h('p.hint', 'Pick a mode'),
+      h('div.variant-list', g.variants.map((v, i) => {
+        const short = n < (v.minPlayers || 0);
+        return h('button.variant-btn', { key: v.id, disabled: short, onclick: () => { ui.variantFor = null; const r = engine.startGame(g.id, v.id); if (!r.ok) alert(r.error); draw(); } },
+          h('span.variant-label', `${v.label}${i === 0 ? ' · classic' : ''}`),
+          h('span.variant-desc', short ? `Needs ${v.minPlayers}+ players` : v.desc));
+      })),
+      h('div.modal-actions', h('button.btn', { onclick: close }, 'Cancel'))));
+}
+
 function kickModal() {
   const p = server?.players.get(ui.kickId);
   if (!p) { ui.kickId = null; return null; }
@@ -351,7 +369,8 @@ function draw() {
       h('main.stage', { key: `stage-${engine.phase}` }, stage),
       playerStrip(),
       ui.settings ? settingsModal() : null,
-      ui.kickId ? kickModal() : null);
+      ui.kickId ? kickModal() : null,
+      ui.variantFor ? variantModal() : null);
   }
   render(app, h('div.letterbox', content));
   requestAnimationFrame(fitStage);
@@ -372,6 +391,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (ui.settings) closeSettings();
   else if (ui.kickId) { ui.kickId = null; draw(); }
+  else if (ui.variantFor) { ui.variantFor = null; draw(); }
 });
 
 window.addEventListener('beforeunload', saveSession);

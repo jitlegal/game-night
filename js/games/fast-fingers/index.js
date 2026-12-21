@@ -13,13 +13,24 @@ import { clamp, pick, randInt, shuffle } from '../../core/util.js';
 import { GameModule } from '../../engine/game-module.js';
 import { avatar, leaderboard, phaseTitle, timer } from '../../ui/components.js';
 
-const ROUNDS = [
-  { kind: 'draw', fakes: true, mult: 1 },
-  { kind: 'mash', mult: 1 },
-  { kind: 'math', mult: 1 },
-  { kind: 'clock', mult: 1 },
-  { kind: 'odd', mult: 2 },
-];
+/** Round lists per mode. The last round of each is worth double. */
+const MODES = {
+  classic: [
+    { kind: 'draw', fakes: true, mult: 1 },
+    { kind: 'mash', mult: 1 },
+    { kind: 'math', mult: 1 },
+    { kind: 'clock', mult: 1 },
+    { kind: 'odd', mult: 2 },
+  ],
+  brains: [
+    { kind: 'math', mult: 1 }, { kind: 'odd', mult: 1 }, { kind: 'math', mult: 1 },
+    { kind: 'odd', mult: 1 }, { kind: 'math', mult: 1 }, { kind: 'odd', mult: 2 },
+  ],
+  reflex: [
+    { kind: 'draw', fakes: false, mult: 1 }, { kind: 'clock', mult: 1 }, { kind: 'draw', fakes: true, mult: 1 },
+    { kind: 'mash', mult: 1 }, { kind: 'clock', mult: 1 }, { kind: 'draw', fakes: true, mult: 2 },
+  ],
+};
 /** Intro screen copy for each kind of round. */
 const KINDS = {
   draw: { name: 'Quick Draw', how: 'Tap your phone the moment you see DRAW! Fake words will try to fool you.', phone: 'Watch the TV. Tap the moment it says DRAW!', emoji: '🤠', metric: 'Reaction times' },
@@ -81,22 +92,28 @@ const CLAIM_SLACK_MS = 120;
 const placePoints = (better) => PLACE_POINTS[better] ?? TAKE_PART;
 
 export default class FastFingers extends GameModule {
-  static meta = { id: 'fastfingers', title: 'Fast Fingers', tagline: 'Five rounds of reflexes, sums and timing', icon: '⚡', minPlayers: 1, maxPlayers: 10 };
+  static meta = { id: 'fastfingers', title: 'Fast Fingers', tagline: 'Five rounds of reflexes, sums and timing', icon: '⚡', minPlayers: 1, maxPlayers: 10,
+    variants: [
+      { id: 'classic', label: 'Classic mix', desc: 'Quick Draw, Button Mash, Quick Math, Stop the Clock and Odd One Out.' },
+      { id: 'brains', label: 'Brain sprint', desc: 'Six rounds of Quick Math and Odd One Out. Sharp eyes, quick sums.' },
+      { id: 'reflex', label: 'Pure reflex', desc: 'Six rounds of Quick Draw, Stop the Clock and Button Mash.' },
+    ] };
 
   constructor(ctx) {
     super(ctx);
+    this.rounds = MODES[ctx.variant] || MODES.classic;
     this.r = -1;
     this.lastResults = null;
   }
 
   onStart() { this.nextRound(); }
 
-  get round() { return ROUNDS[this.r]; }
+  get round() { return this.rounds[this.r]; }
   get tapId() { return `qd-${this.r}`; }
 
   nextRound() {
     this.r++;
-    if (this.r >= ROUNDS.length) { this.ctx.end(); return; }
+    if (this.r >= this.rounds.length) { this.ctx.end(); return; }
     this.taps = new Map();      // pid -> { ms } | { falseStart: true }
     this.counts = new Map();    // pid -> mash count
     this.fakeWord = null;
@@ -104,7 +121,7 @@ export default class FastFingers extends GameModule {
     this.results = null;
     this.picks = new Map();     // pid -> { ms, right } for math / odd
     this.puzzle = null;
-    const last = this.r === ROUNDS.length - 1;
+    const last = this.r === this.rounds.length - 1;
     const lead = last ? 'Final round, double points!' : `Round ${this.r + 1}.`;
     this.say({
       draw: `${lead} Quick Draw. Tap the moment you see draw${this.round.fakes ? ', and watch out for fakes' : ''}.`,
@@ -318,7 +335,7 @@ export default class FastFingers extends GameModule {
 
   getControllerView(pid) {
     const k = this.round.kind;
-    const label = `Round ${this.r + 1}/${ROUNDS.length} · ${KINDS[k].name}${this.round.mult > 1 ? ' · double points' : ''}`;
+    const label = `Round ${this.r + 1}/${this.rounds.length} · ${KINDS[k].name}${this.round.mult > 1 ? ' · double points' : ''}`;
     const base = { type: 'tap', id: this.tapId, mode: k, title: label };
     const lookUp = (title, message) => ({ type: 'wait', emoji: '👀', title, message });
     switch (this.phase) {
@@ -386,7 +403,7 @@ export default class FastFingers extends GameModule {
   getHostView() {
     const players = this.ctx.activePlayers();
     const k = this.round.kind;
-    const header = h('div.game-header', h('span.game-chip', `⚡ Fast Fingers · Round ${this.r + 1}/${ROUNDS.length} · ${KINDS[k].name}`),
+    const header = h('div.game-header', h('span.game-chip', `⚡ Fast Fingers · Round ${this.r + 1}/${this.rounds.length} · ${KINDS[k].name}`),
       this.round.mult > 1 ? h('span.game-chip.hot', 'Double points') : null,
       this.phase === 'mash' || this.phase === 'pick' ? timer(this.deadline) : null);
     let body;

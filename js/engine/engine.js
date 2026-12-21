@@ -102,6 +102,15 @@ export class GameEngine {
       const vipName = this.server.players.get(vip)?.name || 'the VIP';
       return { type: 'wait', key: 'lobby', emoji: '🎉', title: "You're in!", message: `Waiting for ${vipName} to pick a game…` };
     }
+    const G = this.vipPick && this.games.find((g) => g.meta.id === this.vipPick);
+    if (G) {
+      const n = this.server.connected().length;
+      return {
+        type: 'choices', id: `shell:pick:${this.gamesPlayed || 0}:${G.meta.id}`, title: `${G.meta.icon} ${G.meta.title}`, prompt: 'Pick a mode',
+        options: [...G.meta.variants.map((v) => ({ id: `${G.meta.id}:${v.id}`, label: v.label, sub: v.desc, disabled: n < (v.minPlayers || 0), note: n < (v.minPlayers || 0) ? `Needs ${v.minPlayers}+ players` : '' })),
+          { id: 'back', label: '← Back to games' }],
+      };
+    }
     return {
       type: 'choices', id: `shell:pick:${this.gamesPlayed || 0}`, title: "You're the VIP 👑", prompt: 'Pick a game to start',
       options: this.gameAvailability().map((g) => ({ id: g.id, label: `${g.icon} ${g.title}`, sub: g.tagline, disabled: !g.ok, note: g.note })),
@@ -126,9 +135,20 @@ export class GameEngine {
   handleAction(pid, a) {
     if (typeof a.id === 'string' && a.id.startsWith('shell:')) {
       if (pid !== this.vipId()) return { ok: false, error: 'Only the VIP can do that' };
-      if (String(a.id).startsWith('shell:pick') && this.phase === 'lobby') return this.startGame(String(a.choice));
+      if (String(a.id).startsWith('shell:pick') && this.phase === 'lobby') {
+        const choice = String(a.choice);
+        if (choice === 'back') { this.vipPick = null; this.invalidate(); return { ok: true }; }
+        const [gid, vid] = choice.split(':');
+        const G = this.games.find((g) => g.meta.id === gid);
+        if (G?.meta.variants?.length > 1 && !vid) {
+          const avail = this.gameAvailability().find((g) => g.id === gid);
+          if (!avail.ok) return { ok: false, error: avail.note };
+          this.vipPick = gid; this.invalidate(); return { ok: true };
+        }
+        return this.startGame(gid, vid);
+      }
       if (a.id === 'shell:after' && this.phase === 'results') {
-        if (a.choice === 'again') return this.startGame(this.results.gameId);
+        if (a.choice === 'again') return this.startGame(this.results.gameId, this.results.variant);
         this.toLobby();
         return { ok: true };
       }
@@ -140,11 +160,17 @@ export class GameEngine {
     return res;
   }
 
-  startGame(id) {
+  /** Starts a game. `variantId` picks one of meta.variants (the first is the default). */
+  startGame(id, variantId) {
     const G = this.games.find((g) => g.meta.id === id);
     if (!G) return { ok: false, error: 'Unknown game' };
     const avail = this.gameAvailability().find((g) => g.id === id);
     if (!avail.ok) return { ok: false, error: avail.note };
+    const variants = G.meta.variants || [];
+    const variant = variants.find((v) => v.id === variantId) || variants[0] || null;
+    if (variant?.minPlayers && this.server.connected().length < variant.minPlayers) return { ok: false, error: `${variant.label} needs ${variant.minPlayers}+ players` };
+    this.vipPick = null;
+    this.variant = variant;
     this._disposeModule();
     this.gameScores = new Map();
     this.results = null;
@@ -153,7 +179,9 @@ export class GameEngine {
     this.phase = 'game';
     this.mod = new G(this.makeCtx());
     this.sfx('start');
-    this.announce(`Let's play ${G.meta.title}! ${G.meta.tagline ? `${G.meta.tagline.replace(/[.!?]*$/, '')}.` : ''}`.trim());
+    const isDefault = !variant || variant === variants[0];
+    const blurb = isDefault ? G.meta.tagline : `${variant.label} mode. ${variant.desc || ''}`;
+    this.announce(`Let's play ${G.meta.title}! ${blurb ? `${blurb.replace(/[.!?]*$/, '')}.` : ''}`.trim());
     this._safe(() => this.mod.onStart());
     this.invalidate();
     return { ok: true };
@@ -166,7 +194,7 @@ export class GameEngine {
       const p = this.server.players.get(s.id);
       if (p) p.score += s.score;
     }
-    this.results = { gameId: this.meta.id, title: this.meta.title, standings };
+    this.results = { gameId: this.meta.id, variant: this.variant?.id, title: this.meta.title, standings };
     this._disposeModule();
     this.phase = 'results';
     this.sfx('win');
@@ -183,6 +211,7 @@ export class GameEngine {
     this.phase = 'lobby';
     this.meta = null;
     this.results = null;
+    this.vipPick = null;
     this.gameScores = new Map();
     this.invalidate();
   }
@@ -210,6 +239,8 @@ export class GameEngine {
     let alive = true;
     const pub = (p) => (p ? { id: p.id, name: p.name, avatar: p.avatar, color: p.color, connected: p.connected } : null);
     const ctx = {
+      variant: this.variant?.id || 'classic',
+      variantLabel: this.variant && this.variant !== this.games.find((g) => g.meta === this.meta)?.meta.variants?.[0] ? this.variant.label : '',
       players: () => server.list().map(pub),
       activePlayers: () => server.connected().map(pub),
       player: (id) => pub(server.players.get(id)),

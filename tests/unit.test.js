@@ -208,3 +208,19 @@ test('Secret Spy: word bank and clue rules', async () => {
   assert.equal(clueProblem('penguin', 'penguin', true), '');
   assert.equal(clueProblem('cat', 'caterpillar', false), '');
 });
+
+test('Emoji Decode: forgiving answer matching and hints', async () => {
+  const { isRight, hintOf } = await import('../js/games/emoji-decode/index.js');
+  const { PUZZLES } = await import('../js/games/emoji-decode/puzzles.js');
+  const lion = { a: 'The Lion King' };
+  assert.ok(isRight('lion king', lion));
+  assert.ok(isRight('The Loin King', lion));
+  assert.ok(!isRight('king', lion));
+  assert.ok(isRight('spiderman', PUZZLES.find((p) => p.a === 'Spider-Man')));
+  assert.ok(isRight('Monsters Inc', PUZZLES.find((p) => p.a === 'Monsters, Inc.')));
+  assert.ok(!isRight('Cats', { a: 'Cars' }));
+  assert.equal(hintOf('The Lion King'), 'T__  L___  K___');
+  assert.ok(PUZZLES.length >= 100 && new Set(PUZZLES.map((p) => p.e)).size === PUZZLES.length);
+  const { POLLS } = await import('../js/games/poll-position/questions.js');
+  assert.ok(POLLS.length >= 75 && new Set(POLLS).size === POLLS.length && POLLS.every((q) => q.endsWith('?')));
+});

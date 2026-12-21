@@ -6,6 +6,7 @@
 import { ControllerClient } from '../net/client.js';
 import { AVATARS, COLORS, pick, randInt } from '../core/util.js';
 import { GRID, encodeDrawing, encodeStroke } from '../core/strokes.js';
+import { PUZZLES } from '../games/emoji-decode/puzzles.js';
 
 const BOT_NAMES = ['Robo Rita', 'Beep Bob', 'Chip', 'Gizmo', 'Sprocket', 'Widget', 'Pixel', 'Bolt', 'Cog'];
 const BOT_CLUES = ['fun', 'big', 'loud', 'round', 'tasty', 'fast', 'shiny', 'outside', 'classic', 'wild', 'colorful', 'tiny'];
@@ -66,7 +67,7 @@ export class Bot {
     const c = this.client;
     switch (v.type) {
       case 'text':
-        this.once(`text:${v.id}`, randInt(1500, 5000), () => c.send({ type: 'submit', id: v.id, text: v.letters ? backronym(v.letters) : v.oneWord ? pick(BOT_CLUES) : v.numeric ? String(randInt(1, 2500)) : Math.random() < 0.5 && v.suggestions?.length ? pick(v.suggestions) : pick(BOT_LIES) }));
+        this.once(`text:${v.id}`, randInt(1500, 5000), () => c.send({ type: 'submit', id: v.id, text: v.emoji ? emojiGuess(v.emoji) : v.letters ? backronym(v.letters) : v.oneWord ? pick(BOT_CLUES) : v.numeric ? String(randInt(1, 2500)) : Math.random() < 0.5 && v.suggestions?.length ? pick(v.suggestions) : pick(BOT_LIES) }));
         break;
       case 'choices': {
         if (v.id.startsWith('shell:') && !this.autoVip) break;
@@ -122,4 +123,6 @@ const BOT_WORDS = {
   R: ['Rocket', 'Radish', 'Royal'], S: ['Silly', 'Sock', 'Sparkly'], T: ['Tiny', 'Taco', 'Turbo'], V: ['Very', 'Volcano', 'Vivid'],
   W: ['Wobbly', 'Waffle', 'Wild'], Y: ['Yummy', 'Yak', 'Yellow'], U: ['Ultra', 'Unicorn', 'Upside'], Q: ['Quick'], X: ['Xtra'], Z: ['Zany', 'Zebra'],
 };
+/** Bots know the emoji puzzle bank and get about half of them right. */
+function emojiGuess(e) { const p = PUZZLES.find((x) => x.e === e); return p && Math.random() < 0.5 ? p.a : pick(BOT_LIES); }
 function backronym(letters) { return letters.map((l) => pick(BOT_WORDS[l] || [`${l}ooper`])).join(' '); }

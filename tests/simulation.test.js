@@ -128,3 +128,40 @@ test('Secret Spy: catching the spy pays the agents; an escaped spy scores', asyn
     assert.equal(g.getControllerView(g.spy).sub, 'Caught red-handed.');
   } finally { s.teardown(); }
 });
+
+for (const G of GAMES) {
+  for (const v of (G.meta.variants || []).slice(1)) {
+    test(`${G.meta.title} (${v.label} mode) plays start to finish`, async () => {
+      const s = setup(Math.max(4, v.minPlayers || 0));
+      try {
+        await waitFor(() => s.server.connected().length === Math.max(4, v.minPlayers || 0));
+        assert.deepEqual(s.engine.startGame(G.meta.id, v.id), { ok: true });
+        assert.equal(s.engine.mod.ctx.variant, v.id);
+        await waitFor(() => s.engine.phase === 'results', 40000);
+        assert.equal(s.engine.results.variant, v.id);
+        assert.ok(s.engine.results.standings[0].score > 0);
+        assert.match(s.lines.find((l) => l.startsWith("Let's play")), new RegExp(`${v.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} mode`));
+        for (const l of s.lines) assert.doesNotMatch(l, /undefined|null|NaN|\[object|_{2,}/, l);
+      } finally { s.teardown(); }
+    });
+  }
+}
+
+test('VIP picks a game with modes in two steps from the phone', async () => {
+  const s = setup(3);
+  try {
+    await waitFor(() => s.server.connected().length === 3);
+    const vip = s.engine.vipId();
+    let view = s.engine.lobbyView(vip, vip);
+    assert.ok(view.options.some((o) => o.id === 'trivia'));
+    assert.deepEqual(s.engine.handleAction(vip, { type: 'choose', id: view.id, choice: 'trivia' }), { ok: true });
+    view = s.engine.lobbyView(vip, vip);
+    assert.equal(view.prompt, 'Pick a mode');
+    assert.deepEqual(view.options.map((o) => o.id), ['trivia:classic', 'trivia:lightning', 'trivia:survival', 'back']);
+    s.engine.handleAction(vip, { type: 'choose', id: view.id, choice: 'back' });
+    assert.equal(s.engine.lobbyView(vip, vip).prompt, 'Pick a game to start');
+    s.engine.handleAction(vip, { type: 'choose', id: view.id, choice: 'trivia' });
+    assert.deepEqual(s.engine.handleAction(vip, { type: 'choose', id: view.id, choice: 'trivia:lightning' }), { ok: true });
+    assert.equal(s.engine.mod.rounds, 12);
+  } finally { s.teardown(); }
+});

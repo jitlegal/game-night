@@ -16,10 +16,15 @@ const T = { intro: 3500, draw: 90000, grace: 1500, caption: 45000, vote: 25000, 
 const MAX_PREVIEW_STROKES = 600;
 
 export default class DoodleDupes extends GameModule {
-  static meta = { id: 'doodle', title: 'Doodle Dupes', tagline: 'Draw it badly. Name it wrongly.', icon: '🎨', minPlayers: 2, maxPlayers: 10 };
+  static meta = { id: 'doodle', title: 'Doodle Dupes', tagline: 'Draw it badly. Name it wrongly.', icon: '🎨', minPlayers: 2, maxPlayers: 10,
+    variants: [
+      { id: 'classic', label: 'Classic', desc: '90 seconds to draw your secret prompt.' },
+      { id: 'speed', label: 'Speed sketch', desc: 'Only 30 seconds to draw. Chaos guaranteed.' },
+    ] };
 
   constructor(ctx) {
     super(ctx);
+    this.drawMs = ctx.variant === 'speed' ? 30000 : T.draw;
     this.artists = [];          // player ids, fixed at start
     this.prompt = new Map();    // pid -> prompt
     this.preview = new Map();   // pid -> strokes[] (live)
@@ -35,8 +40,8 @@ export default class DoodleDupes extends GameModule {
     const prompts = [...picked, ...rest];
     this.artists.forEach((pid, i) => { this.prompt.set(pid, prompts[i]); this.preview.set(pid, []); this.version.set(pid, 0); });
     this.spare = prompts.slice(this.artists.length);
-    this.say('Check your phones for your secret prompt, and start drawing!');
-    this.setPhase('intro', T.intro, () => this.setPhase('draw', this.answerMs(T.draw), () => this.endDrawing()));
+    this.say(this.ctx.variant === 'speed' ? 'Speed sketch! Thirty seconds to draw your secret prompt. Go!' : 'Check your phones for your secret prompt, and start drawing!');
+    this.setPhase('intro', T.intro, () => this.setPhase('draw', this.answerMs(this.drawMs), () => this.endDrawing()));
   }
 
   drawId(pid) { return `dd-draw-${pid}`; }

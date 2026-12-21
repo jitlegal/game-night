@@ -1,0 +1,23 @@
+/** Poll Position questions: yes/no questions about the people playing. Family-friendly. */
+export const POLLS = [
+  'Have you ever been on a plane?', 'Can you whistle?', 'Do you like pineapple on pizza?', 'Have you ever broken a bone?',
+  'Can you swim?', 'Do you sleep with a stuffed animal or a special pillow?', 'Have you ever met someone famous?', 'Can you touch your toes without bending your knees?',
+  'Do you prefer cats to dogs?', 'Have you ever been to another country?', 'Can you ride a bike with no hands?', 'Do you sing in the shower?',
+  'Have you ever ridden a horse?', 'Are you afraid of spiders?', 'Do you like spicy food?', 'Have you ever won a trophy or medal?',
+  'Can you do a cartwheel?', 'Do you still have your first teddy or toy?', 'Have you ever gone camping in a tent?', 'Can you cook a full meal by yourself?',
+  'Do you eat breakfast every day?', 'Have you ever seen snow fall?', 'Can you speak more than one language?', 'Do you like roller coasters?',
+  'Have you ever lost a tooth while eating?', 'Can you roll your tongue?', 'Do you prefer summer to winter?', 'Have you ever been on TV?',
+  'Do you have a nickname most people use?', 'Have you ever built a sandcastle?', 'Can you juggle?', 'Do you like the smell of rain?',
+  'Have you ever been to a concert?', 'Can you wiggle your ears?', 'Do you put milk in before the cereal?', 'Have you ever planted something that grew?',
+  'Are you the oldest child in your family?', 'Have you ever fallen asleep in a movie theater?', 'Can you snap your fingers on both hands?', 'Do you like mushrooms?',
+  'Have you ever gotten lost in a store?', 'Do you prefer books to movies?', 'Have you ever eaten a whole pizza by yourself?', 'Can you play a musical instrument?',
+  'Do you talk to your pets or plants?', 'Have you ever seen a shooting star?', 'Can you do a handstand?', 'Do you like waking up early?',
+  'Have you ever been stung by a bee?', 'Do you sleep with socks on?', 'Have you ever ridden in a boat?', 'Can you name all seven continents right now?',
+  'Do you like scary stories?', 'Have you ever dyed your hair a fun color?', 'Can you skateboard?', 'Do you have a favorite sports team?',
+  'Have you ever been to a zoo this year?', 'Do you prefer pancakes to waffles?', 'Have you ever laughed so hard you cried?', 'Can you tie a tie?',
+  'Do you like puzzles?', 'Have you ever had a pet fish?', 'Can you cross your eyes?', 'Do you hum when you eat something tasty?',
+  'Have you ever stayed up all night?', 'Do you like the beach more than the pool?', 'Have you ever made a snow angel?', 'Can you do the splits?',
+  'Do you eat the crust on your sandwiches?', 'Have you ever been in a school play?', 'Can you remember your dreams most mornings?', 'Do you like broccoli?',
+  'Have you ever climbed a tree higher than a house?', 'Do you prefer texting to calling?', 'Have you ever won a game of chess?', 'Can you bake a cake from scratch?',
+  'Do you have a hidden talent?', 'Have you ever seen the ocean?', 'Do you think you could survive a week without your phone?', 'Have you ever eaten dessert before dinner?',
+];

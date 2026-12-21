@@ -1,6 +1,10 @@
 /**
  * Trivia Dash: quick multiple-choice trivia. Right answers score 500, plus up to 500 more for speed.
- * 8 questions, the last worth double. Everyone answers on their phone; the TV shows the race.
+ * Modes:
+ *  - classic: 8 questions, 15 s each, the last worth double.
+ *  - lightning: 12 questions, 8 s each.
+ *  - survival: a wrong or missing answer knocks you out (unless everyone misses). Up to 15
+ *    questions; survivors get a 1500 bonus at the end.
  */
 import { h } from '../../core/vdom.js';
 import { shuffle } from '../../core/util.js';
@@ -9,17 +13,30 @@ import { avatar, phaseTitle, progressRow, timer } from '../../ui/components.js';
 import { freshPick } from '../shared/pool.js';
 import { TRIVIA } from './questions.js';
 
-const ROUNDS = 8;
-const T = { intro: 3500, answer: 15000, reveal: 6000 };
+const MODES = {
+  classic: { rounds: 8, answer: 15000 },
+  lightning: { rounds: 12, answer: 8000 },
+  survival: { rounds: 15, answer: 15000 },
+};
+const T = { intro: 3500, reveal: 6000 };
+const SURVIVOR_BONUS = 1500;
 const BASE = 500;
 const SPEED = 500;
 
 export default class TriviaDash extends GameModule {
-  static meta = { id: 'trivia', title: 'Trivia Dash', tagline: 'Fast answers win. Know it, tap it.', icon: '🧠', minPlayers: 1, maxPlayers: 10 };
+  static meta = { id: 'trivia', title: 'Trivia Dash', tagline: 'Fast answers win. Know it, tap it.', icon: '🧠', minPlayers: 1, maxPlayers: 10,
+    variants: [
+      { id: 'classic', label: 'Classic', desc: 'Eight questions. Fast right answers score more.' },
+      { id: 'lightning', label: 'Lightning', desc: 'Twelve questions, eight seconds each.' },
+      { id: 'survival', label: 'Survival', desc: 'One wrong answer and you are out. Last ones standing win a bonus.' },
+    ] };
 
   constructor(ctx) {
     super(ctx);
-    this.qs = freshPick('trivia', TRIVIA, ROUNDS).picked.map((q) => {
+    this.mode = MODES[ctx.variant] ? ctx.variant : 'classic';
+    this.cfg = MODES[this.mode];
+    this.out = new Set();
+    this.qs = freshPick('trivia', TRIVIA, this.cfg.rounds).picked.map((q) => {
       const opts = shuffle([q.a, ...q.w]);
       return { ...q, options: opts.map((label, i) => ({ id: `o${i}`, label })), answer: `o${opts.indexOf(q.a)}` };
     });
@@ -27,21 +44,26 @@ export default class TriviaDash extends GameModule {
   }
 
   onStart() {
-    this.say('Eight questions. Right answers score, fast answers score more!');
+    this.say({ classic: 'Eight questions. Right answers score, fast answers score more!', lightning: 'Lightning round! Twelve questions, eight seconds each. Go go go!', survival: 'Survival mode! One wrong answer and you are out.' }[this.mode]);
     this.setPhase('intro', T.intro, () => this.nextRound());
   }
 
-  get mult() { return this.round === ROUNDS ? 2 : 1; }
+  get rounds() { return this.cfg.rounds; }
+  get mult() { return this.mode !== 'survival' && this.round === this.rounds ? 2 : 1; }
+  alive() { return this.ctx.activePlayers().filter((p) => !this.out.has(p.id)); }
   get inputId() { return `td-${this.round}`; }
   get q() { return this.qs[this.round - 1]; }
 
   nextRound() {
     this.round++;
-    if (this.round > ROUNDS) { this.ctx.end(); return; }
+    const players = this.ctx.activePlayers().length;
+    const survivors = this.alive().length;
+    if (this.round > this.rounds || (this.mode === 'survival' && (survivors === 0 || (players > 1 && survivors <= 1)))) { this.finishGame(); return; }
     this.answers = new Map(); // pid -> { choice, ms }
     this.deltas = new Map();
+    this.knocked = [];
     this.startAt = this.ctx.now();
-    this.answerLen = this.answerMs(T.answer);
+    this.answerLen = this.answerMs(this.cfg.answer);
     this.say(`${this.mult > 1 ? 'Last question, double points! ' : ''}${this.q.q}`);
     this.setPhase('answer', this.answerLen, () => this.reveal());
   }
@@ -56,18 +78,35 @@ export default class TriviaDash extends GameModule {
       this.deltas.set(pid, pts);
       this.ctx.addPoints(pid, pts);
     }
+    if (this.mode === 'survival') {
+      const alive = this.alive().map((p) => p.id);
+      const missed = alive.filter((id) => !this.deltas.has(id));
+      if (missed.length < alive.length) { this.knocked = missed; missed.forEach((id) => this.out.add(id)); }
+    }
     this.ctx.sfx('reveal');
     const right = [...this.deltas.keys()];
     const fastest = right.sort((x, y) => this.answers.get(x).ms - this.answers.get(y).ms)[0];
     const ans = this.q.options.find((o) => o.id === this.q.answer).label;
     if (!right.length) this.say(`It's ${ans}! Nobody got that one.`);
     else this.say(`It's ${ans}! Fastest right answer: ${this.names([fastest])}.`);
+    if (this.knocked.length) this.say(`Knocked out: ${this.names(this.knocked)}.`);
+    else if (this.mode === 'survival' && !right.length) this.say('Everyone missed, so everyone survives!');
     this.setPhase('reveal', T.reveal, () => this.nextRound());
+  }
+
+  finishGame() {
+    if (this.mode === 'survival') {
+      const alive = this.alive();
+      for (const p of alive) this.ctx.addPoints(p.id, SURVIVOR_BONUS);
+      if (alive.length) this.say(`Still standing: ${this.names(alive.map((p) => p.id))}! That's a ${SURVIVOR_BONUS} point bonus.`);
+    }
+    this.ctx.end();
   }
 
   onPlayerInput(pid, a) {
     if (this.phase !== 'answer' || a.type !== 'choose' || a.id !== this.inputId) return { ok: false, error: 'Too late!' };
     if (this.answers.has(pid)) return { ok: false, error: 'You already answered' };
+    if (this.out.has(pid)) return { ok: false, error: "You're out this game" };
     if (!this.q.options.some((o) => o.id === a.choice)) return { ok: false, error: 'Pick an option' };
     const ms = Math.max(0, this.ctx.now() - (this.ctx.rtt(pid) || 100) / 2 - this.startAt);
     this.answers.set(pid, { choice: a.choice, ms });
@@ -76,12 +115,13 @@ export default class TriviaDash extends GameModule {
     return { ok: true };
   }
 
-  everyone() { const a = this.ctx.activePlayers(); return a.length > 0 && a.every((p) => this.answers.has(p.id)); }
+  everyone() { const a = this.alive(); return a.length > 0 && a.every((p) => this.answers.has(p.id)); }
   onPlayerDrop() { if (this.phase === 'answer' && this.everyone()) this.reveal(); }
 
   getControllerView(pid) {
-    const label = `Question ${this.round} of ${ROUNDS}${this.mult > 1 ? ' · double points' : ''}`;
-    if (this.phase === 'intro') return { type: 'wait', emoji: '🧠', title: 'Trivia Dash', message: 'Answer fast. Speed earns bonus points!', haptic: { id: 'td-intro', pattern: [30] } };
+    const label = `Question ${this.round} of ${this.rounds}${this.mult > 1 ? ' · double points' : ''}`;
+    if (this.phase === 'intro') return { type: 'wait', emoji: '🧠', title: 'Trivia Dash', message: this.mode === 'survival' ? 'One wrong answer and you are out!' : 'Answer fast. Speed earns bonus points!', haptic: { id: 'td-intro', pattern: [30] } };
+    if (this.out.has(pid) && !this.knocked?.includes(pid)) return { type: 'wait', emoji: '👻', title: "You're out", message: 'Cheer on the survivors on the TV!', sub: `Question ${this.round} of ${this.rounds}` };
     if (this.phase === 'answer') {
       const mine = this.answers.get(pid);
       if (mine) return { type: 'wait', emoji: '🤞', title: 'Locked in', message: this.q.options.find((o) => o.id === mine.choice).label, sub: 'Waiting for the others…', deadline: this.deadline };
@@ -90,6 +130,7 @@ export default class TriviaDash extends GameModule {
     const mine = this.answers.get(pid);
     const gain = this.deltas.get(pid) || 0;
     const ans = this.q.options.find((o) => o.id === this.q.answer).label;
+    if (this.knocked?.includes(pid)) return { type: 'wait', emoji: '💥', title: 'Knocked out!', message: `It was ${ans}`, sub: 'You can still watch the rest.' };
     if (!mine) return { type: 'wait', emoji: '⏰', title: 'Too slow!', message: `It was ${ans}` };
     return { type: 'wait', emoji: gain ? '✅' : '❌', title: gain ? `+${gain}` : 'Not quite', message: gain ? `${(mine.ms / 1000).toFixed(1)} s` : `It was ${ans}` };
   }
@@ -102,13 +143,15 @@ export default class TriviaDash extends GameModule {
   }
 
   getHostView() {
-    const players = this.ctx.activePlayers();
-    const header = h('div.game-header', h('span.game-chip', `🧠 Trivia Dash${this.round ? ` · ${this.round}/${ROUNDS}` : ''}`),
+    const players = this.alive();
+    const header = h('div.game-header', h('span.game-chip', `🧠 Trivia Dash${this.ctx.variantLabel ? ` · ${this.ctx.variantLabel}` : ''}${this.round ? ` · ${this.round}/${this.rounds}` : ''}`),
+      this.mode === 'survival' && this.round ? h('span.game-chip', `❤️ ${this.alive().length} standing`) : null,
       this.q ? h('span.game-chip', this.q.cat) : null,
       this.mult > 1 && this.round ? h('span.game-chip.hot', 'Double points') : null,
       this.phase === 'answer' ? timer(this.deadline) : null);
     let body;
-    if (this.phase === 'intro') body = phaseTitle('Trivia Dash', 'Right answers score 500. Fast right answers score up to 1000!');
+    if (this.phase === 'intro') body = phaseTitle(this.ctx.variantLabel ? `Trivia Dash: ${this.ctx.variantLabel}` : 'Trivia Dash',
+      this.mode === 'survival' ? 'A wrong answer knocks you out. Survivors win a 1500 bonus!' : 'Right answers score 500. Fast right answers score up to 1000!');
     else {
       const revealed = this.phase === 'reveal';
       body = h('div.ff-stage',
@@ -120,7 +163,8 @@ export default class TriviaDash extends GameModule {
             h('span.option-letter', String.fromCharCode(65 + i)), h('span.option-text', o.label),
             who.length ? h('span.td-who', who.map((p) => avatar(p, { size: 'xs', label: false }))) : null);
         })),
-        revealed ? this.gains() : progressRow(players, new Set(this.answers.keys())));
+        revealed ? this.gains() : progressRow(players, new Set(this.answers.keys())),
+        revealed && this.knocked.length ? h('p.td-out', `💥 Knocked out: ${this.names(this.knocked)}`) : null);
     }
     return h('div.game.trivia', { key: 'trivia' }, header, h('div.game-body', { key: `${this.phase}-${this.round}` }, body));
   }

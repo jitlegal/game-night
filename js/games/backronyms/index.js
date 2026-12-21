@@ -40,7 +40,11 @@ export function checkPhrase(text, letters) {
 }
 
 export default class Backronyms extends GameModule {
-  static meta = { id: 'backronyms', title: 'Backronyms', tagline: 'Turn random letters into the best phrase', icon: '🔠', minPlayers: 3, maxPlayers: 10 };
+  static meta = { id: 'backronyms', title: 'Backronyms', tagline: 'Turn random letters into the best phrase', icon: '🔠', minPlayers: 3, maxPlayers: 10,
+    variants: [
+      { id: 'classic', label: 'Classic', desc: 'Three rounds of 3, 3 and 4 letters.' },
+      { id: 'big', label: 'Big words', desc: 'Three rounds of 4, 5 and 5 letters. More room for nonsense.' },
+    ] };
 
   constructor(ctx) {
     super(ctx);
@@ -55,7 +59,7 @@ export default class Backronyms extends GameModule {
   nextRound() {
     this.round++;
     if (this.round > ROUNDS) { this.ctx.end(); return; }
-    this.letters = drawLetters(LETTER_COUNTS[this.round - 1]);
+    this.letters = drawLetters((this.ctx.variant === 'big' ? [4, 5, 5] : LETTER_COUNTS)[this.round - 1]);
     this.entries = new Map(); // pid -> phrase
     this.votes = new Map();   // voter -> author pid
     this.deltas = new Map();
