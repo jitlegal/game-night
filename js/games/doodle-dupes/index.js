@@ -174,6 +174,7 @@ export default class DoodleDupes extends GameModule {
         return { type: 'choices', id: `dd-vote-${this.idx}`, title: 'Which is the real title?', deadline: this.deadline,
           options: this.bluff.options.map((o) => ({ id: o.id, label: o.text, disabled: o.authors.includes(pid), note: o.authors.includes(pid) ? 'your title' : '' })) };
       case 'reveal':
+        return { type: 'wait', emoji: '👀', title: 'Eyes on the TV', message: 'The titles are being revealed…' };
       case 'scores': {
         const gain = this.result?.deltas.get(pid) || 0;
         return { type: 'wait', emoji: gain ? '🎉' : '🙃', title: gain ? `+${gain} this drawing` : 'No points this time', message: 'Look at the big screen' };

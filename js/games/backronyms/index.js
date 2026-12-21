@@ -127,7 +127,7 @@ export default class Backronyms extends GameModule {
         return { type: 'wait', emoji: '🔠', title: label, message: `${this.theme}: ${letters}`, sub: 'Get ready to write a phrase with these first letters', haptic: { id: `bk-${this.round}`, pattern: [30] } };
       case 'write':
         if (this.entries.has(pid)) return { type: 'wait', emoji: '✍️', title: 'Submitted!', message: `"${this.entries.get(pid)}"`, sub: 'Waiting for the others…', deadline: this.deadline };
-        return { type: 'text', id: `bk-w-${this.round}`, title: label, prompt: `${this.theme}: ${letters}`, letters: this.letters,
+        return { type: 'text', id: `bk-w-${this.round}`, title: label, prompt: this.theme, letters: this.letters,
           placeholder: `e.g. ${this.letters.map((l) => `${l}…`).join(' ')}`, maxLength: 60, submitLabel: 'Submit phrase', deadline: this.deadline };
       case 'vote': {
         if (this.votes.has(pid)) return { type: 'wait', emoji: '🗳️', title: 'Voted!', message: 'Waiting for the others…', deadline: this.deadline };

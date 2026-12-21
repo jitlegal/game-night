@@ -86,7 +86,10 @@ export default class ClosestGuess extends GameModule {
   everyone() { const a = this.ctx.activePlayers(); return a.length > 0 && a.every((p) => this.guesses.has(p.id)); }
   onPlayerDrop() { if (this.phase === 'guess' && this.everyone()) this.reveal(); }
 
-  answerText() { return `${fmt(this.q.a)}${this.q.unit ? ` ${this.q.unit}` : ''}`; }
+  /** Years read as 2007, not 2,007. */
+  fmt(n) { return this.q.year ? String(n) : fmt(n); }
+
+  answerText() { return `${this.fmt(this.q.a)}${this.q.unit ? ` ${this.q.unit}` : ''}`; }
 
   getControllerView(pid) {
     const label = `Round ${this.round} of ${ROUNDS}${this.mult > 1 ? ' · double points' : ''}`;
@@ -94,12 +97,12 @@ export default class ClosestGuess extends GameModule {
       case 'intro':
         return { type: 'wait', emoji: '🎯', title: label, message: 'Get ready to guess a number', haptic: { id: `cg-${this.round}`, pattern: [30] } };
       case 'guess':
-        if (this.guesses.has(pid)) return { type: 'wait', emoji: '🤔', title: 'Guess locked in', message: fmt(this.guesses.get(pid)), sub: 'Waiting for the others…', deadline: this.deadline };
-        return { type: 'text', id: this.inputId, title: label, prompt: this.q.q, placeholder: 'Your guess', maxLength: 20, numeric: true, submitLabel: 'Lock it in', deadline: this.deadline };
+        if (this.guesses.has(pid)) return { type: 'wait', emoji: '🤔', title: 'Guess locked in', message: this.fmt(this.guesses.get(pid)), sub: 'Waiting for the others…', deadline: this.deadline };
+        return { type: 'text', id: this.inputId, title: label, prompt: this.q.q, placeholder: this.q.year ? 'A year, like 1990' : this.q.unit ? `Your guess (${this.q.unit})` : 'Your guess', maxLength: 20, numeric: true, submitLabel: 'Lock it in', deadline: this.deadline };
       default: {
         const r = this.rows?.find((x) => x.pid === pid);
         if (!r) return { type: 'wait', emoji: '😴', title: 'No guess this round', message: `The answer was ${this.answerText()}` };
-        return { type: 'wait', emoji: r.exact ? '🎯' : r.place === 1 ? '🏆' : '📏', title: `#${r.place} · +${r.pts}`, message: `The answer was ${this.answerText()}`, sub: `You guessed ${fmt(r.g)}` };
+        return { type: 'wait', emoji: r.exact ? '🎯' : r.place === 1 ? '🏆' : '📏', title: `#${r.place} · +${r.pts}`, message: `The answer was ${this.answerText()}`, sub: `You guessed ${this.fmt(r.g)}` };
       }
     }
   }
@@ -121,7 +124,7 @@ export default class ClosestGuess extends GameModule {
           const p = this.ctx.player(r.pid);
           return p ? h('li', { key: r.pid, style: { '--c': p.color, '--i': String(i) } },
             h('span.lb-face', p.avatar), h('span.lb-name', p.name),
-            h('span.qd-metric', `${fmt(r.g)}${r.exact ? ' 🎯' : ''}`), h('span.lb-delta', `+${r.pts}`)) : null;
+            h('span.qd-metric', `${this.fmt(r.g)}${r.exact ? ' 🎯' : ''}`), h('span.lb-delta', `+${r.pts}`)) : null;
         })));
     } else body = h('div.ff-stage', h('h2.section-title', 'Scores'), leaderboard(this.ctx.gameScores(), { deltas: this.deltas }));
     return h('div.game.closest', { key: 'closest' }, header, h('div.game-body', { key: `${this.phase}-${this.round}` }, body));

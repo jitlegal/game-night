@@ -119,6 +119,7 @@ export default class FakeFacts extends GameModule {
           }) };
       }
       case 'reveal':
+        return { type: 'wait', key: 'ff-eyes', emoji: '👀', title: 'Eyes on the TV', message: 'The answers are being revealed…' };
       case 'scores': {
         const voted = this.bluff.options.find((o) => o.id === this.bluff.votes.get(pid));
         const gain = this.result?.deltas.get(pid) || 0;
@@ -151,7 +152,7 @@ export default class FakeFacts extends GameModule {
       case 'vote':
         body = h('div.ff-stage',
           h('div.prompt-card.small', promptText(this.q.q)),
-          h('div.options-grid', this.bluff.options.map((o, i) => h('div.option', { key: o.id, style: { '--i': String(i) } },
+          h(`div.options-grid${this.bluff.options.length > 6 ? '.many' : ''}`, this.bluff.options.map((o, i) => h('div.option', { key: o.id, style: { '--i': String(i) } },
             h('span.option-letter', String.fromCharCode(65 + i)), h('span.option-text', o.text)))),
           progressRow(players, new Set(this.bluff.votes.keys())));
         break;

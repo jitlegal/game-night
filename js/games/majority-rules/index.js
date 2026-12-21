@@ -107,7 +107,7 @@ export default class MajorityRules extends GameModule {
         h('div.mr-bars', this.poll.options.map((o, i) => {
           const voters = [...this.answers].filter(([, v]) => v === i).map(([pid]) => this.ctx.player(pid)).filter(Boolean);
           return h(`div.mr-row${this.winners.has(i) ? '.win' : ''}`, { key: `r${i}`, style: { '--i': String(i) } },
-            h('div.mr-label', o),
+            h('div.mr-label', o, h('span.mr-count', `${c[i]} vote${c[i] === 1 ? '' : 's'}`)),
             h('div.mr-track', h('div.mr-fill', { style: { width: `${(c[i] / max) * 100}%` } })),
             h('div.mr-voters', voters.map((p) => avatar(p, { size: 'xs', label: false }))));
         })));

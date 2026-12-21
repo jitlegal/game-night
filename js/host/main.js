@@ -135,7 +135,7 @@ function lobbyStage() {
       h('div.lobby-head', h('h2', `Players (${connected.length}/${cfg.MAX_PLAYERS})`), vip ? h('p.hint', '👑 The VIP can also start a game from their phone') : null),
       h('div.player-grid',
         players.map((p) => h('button.player-slot', { key: p.id, title: 'Click to remove this player', onclick: () => { ui.kickId = p.id; draw(); } },
-          avatar(p, { size: 'md', badge: p.id === vip ? '👑' : null }))),
+          avatar(p, { size: players.length > 5 ? 'sm' : 'md', badge: p.id === vip ? '👑' : null }))),
         Array.from({ length: slots }, (_, i) => h('div.player-slot.empty', { key: `e${i}` }, h('div.empty-face', '?')))),
       h('div.pick-row', h('h2.pick-title', 'Pick a game'), answerTimePicker()),
       h('div.game-cards', engine.gameAvailability().map((g) =>
@@ -170,7 +170,7 @@ function resultsStage() {
     h('div.podium', podium(second, 2), podium(first, 1), podium(third, 3)),
     h('div.results-side',
       h('h2.section-title', 'Tonight so far'),
-      leaderboard(server.list().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score })).sort((a, b) => b.score - a.score), { max: 6 }),
+      leaderboard(server.list().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score })).sort((a, b) => b.score - a.score), { max: 5 }),
       h('div.results-actions',
         h('button.btn.primary', { onclick: () => engine.startGame(r.gameId) }, '🔁 Play again'),
         h('button.btn', { onclick: () => engine.toLobby() }, '🏠 Back to lobby'))));
@@ -180,7 +180,7 @@ function playerStrip() {
   const vip = engine.vipId();
   const players = server.list();
   if (!players.length) return h('footer.player-strip', h('span.hint', 'Waiting for players…'));
-  return h('footer.player-strip', players.map((p) =>
+  return h(`footer.player-strip${players.length > 8 ? '.many.crowd' : players.length > 6 ? '.many' : ''}`, players.map((p) =>
     h('div.strip-player', { key: p.id, style: { '--c': p.color } },
       avatar(p, { size: 'xs', label: false, badge: p.id === vip ? '👑' : null }),
       h('span.strip-name', p.name),
@@ -302,7 +302,12 @@ function startScreen() {
     h('p', 'Party games on the big screen. Phones are the controllers.'),
     ui.screen === 'opening'
       ? h('div.start-status', h('div.spinner'), h('span', ui.status))
-      : h('button.btn.primary.huge', { onclick: openRoom, autofocus: true }, 'Start a room'),
+      : loadSession()
+        ? h('div.start-actions',
+          h('button.btn.primary.huge', { onclick: openRoom, autofocus: true }, `Resume room ${loadSession().room}`),
+          h('button.btn', { onclick: () => { try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } openRoom(); } }, 'Start a new room instead'),
+          h('p.hint', 'Players keep their seats and scores when you resume.'))
+        : h('button.btn.primary.huge', { onclick: openRoom, autofocus: true }, 'Start a room'),
     cfg.transport === 'local' ? h('p.hint', 'Same-browser mode: open the join page in other tabs of this browser.') : null);
 }
 
@@ -332,7 +337,25 @@ function draw() {
       ui.kickId ? kickModal() : null);
   }
   render(app, h('div.letterbox', content));
+  requestAnimationFrame(fitStage);
 }
+
+/** Shrinks a stage layout that is taller than the space it has, instead of clipping it. */
+function fitStage() {
+  for (const box of document.querySelectorAll('.game-body, .stage')) {
+    const child = box.classList.contains('stage') ? box.querySelector(':scope > .results, :scope > .lobby') : box.firstElementChild;
+    if (!child) continue;
+    child.style.zoom = '';
+    const over = child.scrollHeight / Math.max(1, box.clientHeight);
+    if (over > 1.01) child.style.zoom = String(Math.max(0.6, 1 / over));
+  }
+}
+window.addEventListener('resize', () => requestAnimationFrame(fitStage));
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (ui.settings) closeSettings();
+  else if (ui.kickId) { ui.kickId = null; draw(); }
+});
 
 window.addEventListener('beforeunload', saveSession);
 draw();

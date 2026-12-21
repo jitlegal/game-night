@@ -49,12 +49,27 @@ export function createWidgets(ctx) {
     return h('form.w-text', { key: `text-${v.id}`, onsubmit: (e) => { e.preventDefault(); submit(); } },
       v.title ? h('div.w-kicker', v.title) : null,
       h('p.w-prompt', v.prompt),
+      v.letters ? letterChips(v.letters, s.value || '') : null,
       h('input.w-input', { type: 'text', inputmode: v.numeric ? 'decimal' : 'text', maxlength: String(v.maxLength || 40), placeholder: v.placeholder || '', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send',
-        value: s.value || '', oninput: (e) => { s.value = e.target.value; } }),
+        value: s.value || '', oninput: (e) => { s.value = e.target.value; if (v.letters) ctx.rerender(); } }),
       h('div.w-row',
         v.suggestions?.length ? h('button.btn.ghost', { type: 'button', onclick: () => { s.value = pick(v.suggestions); ctx.rerender(); } }, '🎲 Lie for me') : null,
         h('button.btn.primary.grow', { type: 'submit', disabled: !!s.pending }, s.pending ? 'Sending…' : v.submitLabel || 'Submit')),
       v.deadline ? timer(v.deadline) : null);
+  }
+
+  /** Backronym helper: one chip per letter, lit up as the matching word is typed. */
+  function letterChips(letters, text) {
+    const filler = new Set(['a', 'an', 'the', 'of', 'and', 'in', 'on', 'to', 'for', 'with', '&', '-']);
+    let i = 0;
+    let bad = false;
+    for (const w of text.trim().split(/\s+/).filter(Boolean)) {
+      const first = w.replace(/^[^\p{L}\p{N}]+/u, '')[0];
+      if (i < letters.length && first && first.toUpperCase() === letters[i]) i++;
+      else if (!filler.has(w.toLowerCase())) { bad = true; break; }
+    }
+    return h('div.letter-chips', letters.map((l, k) => h(`span.letter-chip${k < i ? '.ok' : k === i && bad ? '.bad' : ''}`, { key: String(k) }, l)),
+      h('span.letter-status', bad ? `Word ${i + 1} should start with ${letters[i] || '…'}` : i === letters.length ? 'All set!' : `${i} of ${letters.length}`));
   }
 
   /* ---------------------------------------------------------- choices */
@@ -68,9 +83,9 @@ export function createWidgets(ctx) {
     return h('div.w-choices', { key: `choices-${v.id}` },
       v.title ? h('div.w-kicker', v.title) : null,
       v.prompt ? h('p.w-prompt.small', v.prompt) : null,
-      h('div.w-options', v.options.map((o, i) =>
-        h(`button.w-option${s.chosen === o.id ? '.chosen' : ''}`, {
-          key: o.id, disabled: !!o.disabled || !!s.pending,
+      h(`div.w-options${v.grid ? '.grid' : ''}`, v.options.map((o, i) =>
+        h(`button.w-option${s.chosen === o.id ? '.chosen' : ''}${o.color ? '.colored' : ''}`, {
+          key: o.id, style: o.color ? { '--opt': o.color } : {}, disabled: !!o.disabled || !!s.pending,
           onclick: () => choose(o),
         },
         h('span.w-option-letter', String.fromCharCode(65 + i)),
@@ -112,8 +127,8 @@ export function createWidgets(ctx) {
     return h(`div.w-draw${s.focus ? '.focus' : ''}`, { key: `draw-${v.id}` },
       h('div.draw-top',
         h('div.draw-top-text', s.focus ? null : h('div.w-kicker', v.title || 'Draw this:'), h('p.w-prompt.draw-prompt', v.prompt)),
-        s.focus && v.deadline ? timer(v.deadline) : null,
-        h('button.btn.tool.focus-toggle', { title: s.focus ? 'Exit full screen' : 'Full screen drawing', onclick: () => { s.focus = !s.focus; ctx.rerender(); } }, s.focus ? '⤡' : '⤢')),
+        v.deadline ? timer(v.deadline) : null,
+        h('button.btn.tool.focus-toggle', { title: s.focus ? 'Exit full screen' : 'Full screen drawing', onclick: () => { s.focus = !s.focus; ctx.rerender(); } }, s.focus ? '⤡ Exit' : '⤢ Full')),
       h('div.w-canvas-wrap',
         h('canvas.w-canvas', { key: `pad-${v.id}`, hook: {
           mount: (el) => {
@@ -137,14 +152,13 @@ export function createWidgets(ctx) {
       h('div.w-row.tools',
         WIDTH_ORDER.map((w) => tool(h('span.brush-dot', { style: { '--d': `${{ 3: 4, 0: 7, 1: 12, 2: 20 }[w]}px` } }), `brush ${w}`,
           () => { s.width = w; if (pad()) pad().width = w; ctx.rerender(); }, s.width === w)),
-        tool('🧽', 'Eraser', setEraser, !!s.eraser)),
+        tool(h('span.eraser-label', 'Erase'), 'Eraser', setEraser, !!s.eraser)),
       h('div.w-row.tools',
-        tool('↶', 'Undo', () => pad()?.undo(), false, !pad()?.strokes.length),
+        tool('↶', 'Undo', () => pad()?.undo(), false, !pad()?.canUndo),
         tool('↷', 'Redo', () => pad()?.redo(), false, !pad()?.redoStack.length),
-        tool('🗑', 'Clear', () => { if (confirm('Clear your drawing? (Redo brings it back)')) pad()?.clear(); }, false, !pad()?.strokes.length),
+        tool('🗑', 'Clear', () => { pad()?.clear(); ctx.toast('Cleared. Tap ↶ Undo to bring it back.'); }, false, !pad()?.strokes.length),
         h('button.btn.primary.grow', { disabled: !!s.pending || !!s.sent, onclick: () => submitDrawing(v) }, s.sent ? 'Sending…' : v.submitLabel || 'Done')),
-      !s.focus && v.deadline ? timer(v.deadline) : null,
-      s.focus ? null : h('p.w-sub', 'Tip: pinch with two fingers to zoom in for detail.'));
+      pad()?.strokes.length || pad()?.zoomed ? null : h('p.w-sub.draw-tip', 'Tip: pinch with two fingers to zoom in.'));
   }
 
   /* -------------------------------------------------------------- tap */
@@ -152,7 +166,7 @@ export function createWidgets(ctx) {
     const s = st(`${v.id}`);
     if (v.mode === 'draw' || v.mode === 'clock') {
       const clock = v.mode === 'clock';
-      const label = { steady: 'WAIT…', go: clock ? 'STOP!' : 'TAP!', done: v.result || 'Got it!', 'false-start': 'Too soon! 💥' }[v.state] || '';
+      const label = { steady: 'WAIT…', go: clock ? 'TAP AT 10.00' : 'TAP!', done: v.result || 'Got it!', 'false-start': 'Too soon! 💥' }[v.state] || '';
       const onDown = (e) => {
         e?.preventDefault();
         if (s.tapped || (v.state !== 'steady' && v.state !== 'go')) return;
@@ -162,7 +176,7 @@ export function createWidgets(ctx) {
         ctx.rerender();
       };
       keyHandler = (e) => { if (e.code === 'Space' || e.key === 'Enter') onDown(e); };
-      const state = s.tapped && v.state === 'go' ? 'done' : v.state;
+      const state = s.tapped && v.state === 'go' ? 'done' : clock && v.state === 'go' ? 'clock' : v.state;
       return h('div.w-tap', { key: `tap-${v.id}` },
         h('div.w-kicker', v.title),
         h(`button.tap-pad.state-${state}`, { onpointerdown: onDown }, s.tapped && v.state === 'go' ? 'Sent!' : label),

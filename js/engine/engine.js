@@ -81,7 +81,7 @@ export class GameEngine {
     else body = this.lobbyView(pid, vip);
     if (!body) body = { type: 'wait', title: 'Look at the big screen' };
     const p = this.server.players.get(pid);
-    return { ...body, me: { score: p?.score || 0, gameScore: this.gameScores.get(pid) || 0 }, vip: pid === vip, game: this.meta?.id || null };
+    return { ...body, me: { score: p?.score || 0, gameScore: this.phase === 'game' ? this.gameScores.get(pid) || 0 : 0 }, vip: pid === vip, game: this.meta?.id || null };
   }
 
   hostView() { return this.phase === 'game' && this.mod ? this._safe(() => this.mod.getHostView()) : null; }
@@ -103,7 +103,7 @@ export class GameEngine {
       return { type: 'wait', key: 'lobby', emoji: '🎉', title: "You're in!", message: `Waiting for ${vipName} to pick a game…` };
     }
     return {
-      type: 'choices', id: 'shell:pick', title: "You're the VIP 👑", prompt: 'Pick a game to start',
+      type: 'choices', id: `shell:pick:${this.gamesPlayed || 0}`, title: "You're the VIP 👑", prompt: 'Pick a game to start',
       options: this.gameAvailability().map((g) => ({ id: g.id, label: `${g.icon} ${g.title}`, sub: g.tagline, disabled: !g.ok, note: g.note })),
     };
   }
@@ -126,7 +126,7 @@ export class GameEngine {
   handleAction(pid, a) {
     if (typeof a.id === 'string' && a.id.startsWith('shell:')) {
       if (pid !== this.vipId()) return { ok: false, error: 'Only the VIP can do that' };
-      if (a.id === 'shell:pick' && this.phase === 'lobby') return this.startGame(String(a.choice));
+      if (String(a.id).startsWith('shell:pick') && this.phase === 'lobby') return this.startGame(String(a.choice));
       if (a.id === 'shell:after' && this.phase === 'results') {
         if (a.choice === 'again') return this.startGame(this.results.gameId);
         this.toLobby();
@@ -149,6 +149,7 @@ export class GameEngine {
     this.gameScores = new Map();
     this.results = null;
     this.meta = G.meta;
+    this.gamesPlayed = (this.gamesPlayed || 0) + 1;
     this.phase = 'game';
     this.mod = new G(this.makeCtx());
     this.sfx('start');

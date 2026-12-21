@@ -171,12 +171,24 @@ export class DrawPad {
     const stroke = { c: s.c, w: s.w, pts: simplify(pts, 0.9 / this.view.z) };
     this.strokes.push(stroke);
     this.redoStack = [];
+    this.cleared = null;
     this._save();
     this.redraw();
     this.onStroke(stroke, this.strokes.length - 1);
   }
 
+  get canUndo() { return this.strokes.length > 0 || !!this.cleared; }
+
   undo() {
+    if (!this.strokes.length && this.cleared) {
+      // undoing a Clear brings the whole drawing back in one step
+      this.strokes = this.cleared;
+      this.cleared = null;
+      this._save();
+      this.redraw();
+      this.strokes.forEach((s, i) => this.onStroke(s, i));
+      return;
+    }
     if (!this.strokes.length) return;
     this.redoStack.push(this.strokes.pop());
     this._save();
@@ -194,7 +206,9 @@ export class DrawPad {
   }
 
   clear() {
-    this.redoStack = [...this.strokes].reverse();
+    if (!this.strokes.length) return;
+    this.cleared = this.strokes;
+    this.redoStack = [];
     this.strokes = [];
     this._save();
     this.redraw();

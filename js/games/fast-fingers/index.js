@@ -33,10 +33,10 @@ const CLOCK_TARGET_MS = 10000;
 const CLOCK_VISIBLE_MS = 3000;
 const CLOCK_MAX_MS = 16000;
 const TILES = [
-  { id: 'red', label: 'Red', color: '#ff4d6d' },
-  { id: 'blue', label: 'Blue', color: '#4d8dff' },
-  { id: 'green', label: 'Green', color: '#2ec27e' },
-  { id: 'yellow', label: 'Yellow', color: '#ffd60a' },
+  { id: 'red', label: 'Red', color: '#ff4d6d', shape: '●' },
+  { id: 'blue', label: 'Blue', color: '#4d8dff', shape: '▲' },
+  { id: 'green', label: 'Green', color: '#2ec27e', shape: '■' },
+  { id: 'yellow', label: 'Yellow', color: '#ffd60a', shape: '◆' },
 ];
 /** Look-alike emoji pairs for Odd One Out: [common, odd]. */
 const ODD_PAIRS = [['😀', '😃'], ['🐶', '🐕'], ['🍎', '🍅'], ['⭐', '🌟'], ['🐟', '🐠'], ['🌲', '🌳'], ['🚗', '🚙'], ['😺', '😸'], ['🌕', '🌝'], ['🍊', '🍑'], ['🐢', '🦎'], ['☁️', '🌥️'], ['🍪', '🍩'], ['🙂', '🙃'],
@@ -68,7 +68,7 @@ export function makeOdd() {
   const oddTile = randInt(0, 3);
   const oddCell = randInt(0, 15);
   const tiles = TILES.map((t, i) => ({ ...t, cells: Array.from({ length: 16 }, (_, c) => (i === oddTile && c === oddCell ? odd : common)) }));
-  return { tiles, answer: TILES[oddTile].id, options: TILES.map((t) => ({ id: t.id, label: t.label })) };
+  return { tiles, answer: TILES[oddTile].id, options: TILES.map((t) => ({ id: t.id, label: `${t.shape} ${t.label}`, color: t.color })) };
 }
 const PLACE_POINTS = [1000, 700, 500, 350];
 const TAKE_PART = 250;
@@ -317,8 +317,8 @@ export default class FastFingers extends GameModule {
   /* ---------------------------------------------------------- views */
 
   getControllerView(pid) {
-    const label = `Round ${this.r + 1} of ${ROUNDS.length}${this.round.mult > 1 ? ' · double points' : ''}`;
     const k = this.round.kind;
+    const label = `Round ${this.r + 1}/${ROUNDS.length} · ${KINDS[k].name}${this.round.mult > 1 ? ' · double points' : ''}`;
     const base = { type: 'tap', id: this.tapId, mode: k, title: label };
     const lookUp = (title, message) => ({ type: 'wait', emoji: '👀', title, message });
     switch (this.phase) {
@@ -343,7 +343,7 @@ export default class FastFingers extends GameModule {
         if (mine) return { type: 'wait', emoji: mine.right ? '✅' : '❌', title: mine.right ? 'Right!' : 'Wrong!', message: mine.right ? `${(mine.ms / 1000).toFixed(2)} s` : 'Better luck next round', sub: 'Waiting for the others…' };
         return { type: 'choices', id: this.tapId, title: label,
           prompt: k === 'math' ? `${this.puzzle.text} = ?` : 'Which tile has the odd emoji?',
-          options: this.puzzle.options, deadline: this.deadline, haptic: { id: `qd-p-${this.r}`, pattern: [60] } };
+          options: this.puzzle.options, grid: k === 'odd', deadline: this.deadline, haptic: { id: `qd-p-${this.r}`, pattern: [60] } };
       }
       case 'pickdone':
       case 'clockdone':
@@ -425,7 +425,7 @@ export default class FastFingers extends GameModule {
             ? h('div.qd-sum', `${this.puzzle.text} = ?`)
             : h('div.qd-tiles', this.puzzle.tiles.map((t) => h('div.qd-tile', { key: t.id, style: { '--c': t.color } },
               h('div.qd-tile-grid', t.cells.map((c, i) => h('span', { key: String(i) }, c))),
-              h('div.qd-tile-label', t.label)))),
+              h('div.qd-tile-label', h('span.shape', t.shape), t.label)))),
           this.lineup(new Set(this.picks.keys())));
         break;
       case 'clock':
