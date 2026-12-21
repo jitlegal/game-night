@@ -8,6 +8,7 @@ import { AVATARS, COLORS, pick, randInt } from '../core/util.js';
 import { GRID, encodeDrawing, encodeStroke } from '../core/strokes.js';
 
 const BOT_NAMES = ['Robo Rita', 'Beep Bob', 'Chip', 'Gizmo', 'Sprocket', 'Widget', 'Pixel', 'Bolt', 'Cog'];
+const BOT_CLUES = ['fun', 'big', 'loud', 'round', 'tasty', 'fast', 'shiny', 'outside', 'classic', 'wild', 'colorful', 'tiny'];
 const BOT_LIES = ['a rubber duck', 'seventeen', 'cheese', 'a tiny hat', 'Belgium', 'bananas', 'a lighthouse', 'spaghetti', 'the moon'];
 
 class MemoryStorage {
@@ -65,7 +66,7 @@ export class Bot {
     const c = this.client;
     switch (v.type) {
       case 'text':
-        this.once(`text:${v.id}`, randInt(1500, 5000), () => c.send({ type: 'submit', id: v.id, text: v.letters ? backronym(v.letters) : v.numeric ? String(randInt(1, 2500)) : Math.random() < 0.5 && v.suggestions?.length ? pick(v.suggestions) : pick(BOT_LIES) }));
+        this.once(`text:${v.id}`, randInt(1500, 5000), () => c.send({ type: 'submit', id: v.id, text: v.letters ? backronym(v.letters) : v.oneWord ? pick(BOT_CLUES) : v.numeric ? String(randInt(1, 2500)) : Math.random() < 0.5 && v.suggestions?.length ? pick(v.suggestions) : pick(BOT_LIES) }));
         break;
       case 'choices': {
         if (v.id.startsWith('shell:') && !this.autoVip) break;

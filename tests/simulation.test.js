@@ -99,3 +99,32 @@ test('clock offset converges and rtt is measured', async () => {
     assert.ok(err < 30, `clock error ${err}`);
   } finally { s.teardown(); }
 });
+
+test('Secret Spy: catching the spy pays the agents; an escaped spy scores', async () => {
+  const s = setup(4);
+  try {
+    await waitFor(() => s.server.connected().length === 4);
+    s.bots.forEach((b) => { b.stop(); });
+    s.engine.startGame('secretspy');
+    const g = s.engine.mod;
+    await waitFor(() => g.phase === 'clue');
+    const ids = g.players;
+    for (const id of ids) {
+      const r = g.onPlayerInput(id, { type: 'submit', id: g.inputId('clue'), text: id === g.spy ? 'hmm' : g.word });
+      if (id !== g.spy) assert.match(r.error, /say the word/);
+      g.onPlayerInput(id, { type: 'submit', id: g.inputId('clue'), text: 'clue' });
+    }
+    await waitFor(() => g.phase === 'vote', 20000);
+    assert.equal(g.onPlayerInput(ids[0], { type: 'choose', id: g.inputId('vote'), choice: `p:${ids[0]}` }).ok, false);
+    for (const id of ids) g.onPlayerInput(id, { type: 'choose', id: g.inputId('vote'), choice: `p:${id === g.spy ? ids.find((x) => x !== g.spy) : g.spy}` });
+    await waitFor(() => g.phase === 'guess', 20000);
+    const wrong = g.options.find((w) => w !== g.word);
+    assert.ok(g.options.includes(g.word));
+    g.onPlayerInput(g.spy, { type: 'choose', id: g.inputId('guess'), choice: wrong });
+    await waitFor(() => g.phase === 'reveal');
+    assert.equal(g.outcome, 'caught');
+    assert.equal(g.deltas.get(g.spy) || 0, 0);
+    for (const id of ids) if (id !== g.spy) assert.equal(g.deltas.get(id), 1000);
+    assert.equal(g.getControllerView(g.spy).sub, 'Caught red-handed.');
+  } finally { s.teardown(); }
+});

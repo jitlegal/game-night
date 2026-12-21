@@ -191,3 +191,20 @@ test('content pools are big, unique and well formed', async () => {
   assert.ok(QUESTIONS.length >= 90 && uniq(QUESTIONS.map((q) => q.q)));
   assert.ok(DRAW_PROMPTS.length >= 190 && uniq(DRAW_PROMPTS));
 });
+
+test('Secret Spy: word bank and clue rules', async () => {
+  const { CATEGORIES } = await import('../js/games/secret-spy/words.js');
+  const { clueProblem } = await import('../js/games/secret-spy/index.js');
+  const cats = Object.entries(CATEGORIES);
+  assert.ok(cats.length >= 20);
+  assert.ok(cats.reduce((n, [, w]) => n + w.length, 0) >= 350);
+  for (const [cat, words] of cats) assert.ok(words.length >= 12 && new Set(words).size === words.length, cat);
+  // agents may not say the word or part of it; the spy can type anything; always one word
+  assert.equal(clueProblem('waddle', 'penguin', false), '');
+  assert.match(clueProblem('Penguin', 'penguin', false), /say the word/);
+  assert.match(clueProblem('penguins', 'penguin', false), /say the word/);
+  assert.match(clueProblem('balloon', 'hot air balloon', false), /say the word/);
+  assert.match(clueProblem('ice cold', 'ice cream', false), /One word/);
+  assert.equal(clueProblem('penguin', 'penguin', true), '');
+  assert.equal(clueProblem('cat', 'caterpillar', false), '');
+});

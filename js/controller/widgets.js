@@ -49,6 +49,7 @@ export function createWidgets(ctx) {
     return h('form.w-text', { key: `text-${v.id}`, onsubmit: (e) => { e.preventDefault(); submit(); } },
       v.title ? h('div.w-kicker', v.title) : null,
       h('p.w-prompt', v.prompt),
+      v.sub ? h('p.w-sub', v.sub) : null,
       v.letters ? letterChips(v.letters, s.value || '') : null,
       h('input.w-input', { type: 'text', inputmode: v.numeric ? 'decimal' : 'text', maxlength: String(v.maxLength || 40), placeholder: v.placeholder || '', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send',
         value: s.value || '', oninput: (e) => { s.value = e.target.value; if (v.letters) ctx.rerender(); } }),

@@ -58,6 +58,7 @@
 .game-fastfingers { background: linear-gradient(135deg, #ff8fab, #ff4d6d); }
 .game-doodle { background: linear-gradient(135deg, #72efdd, #2ec4b6); }
 .game-mostlikely { background: linear-gradient(135deg, #a5b4fc, #8338ec); }
+.game-secretspy { background: linear-gradient(135deg, #475569, #ef476f); }
 .game-closest { background: linear-gradient(135deg, #bef264, #06d6a0); }
 .game-trivia { background: linear-gradient(135deg, #93c5fd, #3a86ff); }
 .game-backronyms { background: linear-gradient(135deg, #fdba74, #f97316); }
@@ -274,3 +275,18 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 .pc-by { font-size: 0.7em; }
 .pc-by .avatar-name { color: #111; }
 .pc-winner { font-size: 1.8em; font-weight: 900; color: var(--accent); }
+
+/* Secret Spy */
+.ss-grid { display: grid; gap: 0.7em; width: 90%; }
+.ss-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.35em; background: var(--panel); border-radius: 16px; padding: 0.7em 0.6em; animation: slide-up 0.35s ease both; animation-delay: calc(var(--i) * 0.08s); }
+.ss-clue { font-size: 1.6em; font-weight: 900; background: #fff8ec; color: #1b1030; border-radius: 10px; padding: 0.15em 0.6em; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.ss-votes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2em; min-height: 1.6em; }
+.ss-none { color: var(--ink-dim); font-size: 0.8em; }
+.ss-card.accused { outline: 0.15em solid var(--accent); }
+.ss-card.spy { background: rgba(239, 71, 111, 0.3); outline: 0.18em solid #ef476f; }
+.ss-badge { position: absolute; top: -0.6em; right: -0.4em; background: #ef476f; color: #fff; font-weight: 900; border-radius: 999px; padding: 0.15em 0.6em; font-size: 0.85em; transform: rotate(6deg); }
+.ss-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; width: 80%; }
+.ss-option { background: var(--panel); border-radius: 12px; padding: 0.4em 0.9em; font-size: 1.3em; font-weight: 800; }
+.ss-word { display: flex; flex-direction: column; align-items: center; gap: 0.1em; }
+.ss-word-label { color: var(--ink-dim); font-weight: 700; }
+.ss-word-value { font-size: 2.6em; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
