@@ -57,7 +57,7 @@
 .game-fakefacts { background: linear-gradient(135deg, #ffd60a, #ff9f1c); }
 .game-fastfingers { background: linear-gradient(135deg, #ff8fab, #ff4d6d); }
 .game-doodle { background: linear-gradient(135deg, #72efdd, #2ec4b6); }
-.game-majority { background: linear-gradient(135deg, #a5b4fc, #8338ec); }
+.game-mostlikely { background: linear-gradient(135deg, #a5b4fc, #8338ec); }
 .game-closest { background: linear-gradient(135deg, #bef264, #06d6a0); }
 .game-trivia { background: linear-gradient(135deg, #93c5fd, #3a86ff); }
 .game-backronyms { background: linear-gradient(135deg, #fdba74, #f97316); }
@@ -169,9 +169,9 @@
 
 /* Majority Rules */
 .mr-bars { width: 85%; display: flex; flex-direction: column; gap: 0.6em; }
-.mr-row { display: grid; grid-template-columns: 12em 1fr auto; align-items: center; gap: 0.8em; background: var(--panel); border-radius: 16px; padding: 0.5em 0.9em; animation: slide-up 0.35s ease both; animation-delay: calc(var(--i) * 0.1s); }
+.mr-row { display: grid; grid-template-columns: 16em 1fr auto; align-items: center; gap: 0.8em; background: var(--panel); border-radius: 16px; padding: 0.5em 0.9em; animation: slide-up 0.35s ease both; animation-delay: calc(var(--i) * 0.1s); }
 .mr-row.win { background: rgba(6, 214, 160, 0.25); outline: 0.15em solid var(--good); }
-.mr-label { font-weight: 800; font-size: 1.25em; }
+.mr-label { font-weight: 800; font-size: 1.25em; display: flex; align-items: center; gap: 0.4em; }
 .mr-track { height: 1.2em; background: rgba(0, 0, 0, 0.25); border-radius: 999px; overflow: hidden; }
 .mr-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.8s ease; }
 .mr-row.win .mr-fill { background: var(--good); }
@@ -254,9 +254,23 @@ details.settings-section > *:not(summary) { margin-top: 0.5em; }
 /* right/wrong marks that do not rely on color */
 .option.td-right .option-text::after { content: ' ✓'; }
 .mr-row.win .mr-label::before { content: '👑 '; }
-.mr-count { font-weight: 800; color: var(--ink-dim); margin-left: 0.4em; white-space: nowrap; }
+.mr-count { font-weight: 800; color: var(--ink-dim); margin-left: 0.4em; white-space: nowrap; flex-shrink: 0; }
 .answer-time .chip { min-height: 2.4em; }
 /* Odd One Out shapes for color-blind players */
 .qd-tile-label .shape { margin-right: 0.3em; }
 
 .start-actions { display: flex; flex-direction: column; align-items: center; gap: 0.8em; }
+
+/* Punchline Cards */
+.game-punchline { background: linear-gradient(135deg, #f5f5f5, #9ca3af); }
+.pc-prompt { background: #111; color: #fff; border-radius: 22px; padding: 1em 1.4em; font-size: 2.1em; font-weight: 900; max-width: 80%; text-align: center; box-shadow: 0 0.25em 0 rgba(0,0,0,0.4); }
+.pc-prompt .blank { border-bottom: 0.1em solid #fff; }
+.pc-prompt .blank.filled { color: var(--accent); border: 0; }
+.pc-judge { display: flex; align-items: center; gap: 0.6em; font-size: 1.4em; font-weight: 800; }
+.pc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 0.7em; width: 92%; }
+.pc-card { background: #fff; color: #111; border-radius: 16px; padding: 0.8em 1em; font-size: 1.25em; font-weight: 800; min-height: 4.2em; display: flex; flex-direction: column; justify-content: space-between; gap: 0.4em; animation: pop-in 0.35s ease both; animation-delay: calc(var(--i) * 0.12s); }
+.pc-card.revealed { opacity: 0.55; }
+.pc-card.win { opacity: 1; outline: 0.2em solid var(--accent); transform: scale(1.05); }
+.pc-by { font-size: 0.7em; }
+.pc-by .avatar-name { color: #111; }
+.pc-winner { font-size: 1.8em; font-weight: 900; color: var(--accent); }

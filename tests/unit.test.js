@@ -172,7 +172,8 @@ test('backronym phrases must follow the letters, allowing little joining words',
 test('content pools are big, unique and well formed', async () => {
   const { PROMPTS } = await import('../js/games/fake-facts/prompts.js');
   const { TRIVIA } = await import('../js/games/trivia-dash/questions.js');
-  const { POLLS } = await import('../js/games/majority-rules/questions.js');
+  const { PROMPTS: LIKELY } = await import('../js/games/most-likely/questions.js');
+  const { PROMPTS: PUNCH, ANSWERS } = await import('../js/games/punchline-cards/deck.js');
   const { QUESTIONS } = await import('../js/games/closest-guess/questions.js');
   const { DRAW_PROMPTS } = await import('../js/games/doodle-dupes/prompts.js');
   const { matchesTruth } = await import('../js/games/shared/bluff.js');
@@ -184,7 +185,9 @@ test('content pools are big, unique and well formed', async () => {
   }
   assert.ok(TRIVIA.length >= 120 && uniq(TRIVIA.map((q) => q.q)));
   for (const q of TRIVIA) assert.ok(q.w.length === 3 && uniq([q.a, ...q.w]), q.q);
-  assert.ok(POLLS.length >= 100 && uniq(POLLS.map((p) => p.q)));
+  assert.ok(LIKELY.length >= 90 && uniq(LIKELY));
+  assert.ok(PUNCH.length >= 100 && uniq(PUNCH) && PUNCH.every((p) => /_{5}/.test(p)));
+  assert.ok(ANSWERS.length >= 250 && uniq(ANSWERS));
   assert.ok(QUESTIONS.length >= 90 && uniq(QUESTIONS.map((q) => q.q)));
   assert.ok(DRAW_PROMPTS.length >= 190 && uniq(DRAW_PROMPTS));
 });
