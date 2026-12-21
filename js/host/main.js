@@ -2,7 +2,7 @@
 import { h, render } from '../core/vdom.js';
 import { makeRoomCode, sleep } from '../core/util.js';
 import { sfx } from '../core/audio.js';
-import { announcer, DEFAULT_VOICE } from '../core/announcer.js';
+import { announcer, DEFAULT_VOICE, KOKORO_VOICES } from '../core/announcer.js';
 import { toggleFullscreen } from '../core/device.js';
 import { qrCanvas } from '../core/qr.js';
 import { joinUrl, loadTurnServers, runtimeConfig, saveTurnServers } from '../config.js';
@@ -89,6 +89,7 @@ async function openRoom() {
 
   engine = new GameEngine({ server, games: GAMES, sfx: (n) => sfx.play(n), announce: (t) => announcer.say(t), onRender: draw, onChange: saveSession });
   engine.answerScale = loadAnswerScale();
+  if (announcer.settings.mode === 'kokoro') announcer.warmup();
   server.on('roster', saveSession);
 
   if (cfg.bots) {
@@ -203,8 +204,9 @@ function parseTurnForm(form) {
 }
 
 const MODES = [
-  ['elevenlabs', 'ElevenLabs voice'],
-  ['browser', 'Built-in voice (free)'],
+  ['kokoro', 'Natural voice (free)'],
+  ['elevenlabs', 'ElevenLabs'],
+  ['browser', 'Built-in voice'],
   ['off', 'Off'],
 ];
 
@@ -225,11 +227,18 @@ function announcerSection() {
       input('Voice ID (optional)', 'voiceId', 'text', DEFAULT_VOICE, 'Copy any voice ID from your ElevenLabs Voices page. Blank uses "George".'),
       h('p.hint', 'The key is saved only in this browser and is sent only to ElevenLabs, never to phones. Lines are cached, so repeats cost no credits. If ElevenLabs fails, the built-in voice takes over.'))
       : null,
+    f.mode === 'kokoro' ? h('div.settings-fields',
+      h('label.field', h('span', 'Voice'),
+        h('select', { onchange: (e) => { f.kokoroVoice = e.target.value; } },
+          KOKORO_VOICES.map(([id, label]) => h('option', { key: id, value: id, selected: (f.kokoroVoice || 'af_heart') === id }, label)))),
+      h('p.hint', kokoroStatus()),
+      h('p.hint', 'Kokoro is an open-source neural voice that runs right here in this browser: free, no account or key. The first time, it downloads about 90 MB, which this browser then keeps. Until it is ready, the built-in voice fills in.'))
+      : null,
     f.mode === 'browser' ? h('div.settings-fields',
       h('label.field', h('span', 'Voice'),
         h('select', { onchange: (e) => { f.browserVoice = e.target.value; } },
           announcer.browserVoices().map((v, i) => h('option', { key: v.name, value: v.name, selected: (f.browserVoice || announcer.browserVoices()[0]?.name) === v.name }, `${v.name}${i === 0 ? ' (best match)' : ''}`)))),
-      h('p.hint', "Built-in voices come from this device and browser, and many sound robotic. Voices named Natural or Online (Edge), Google (Chrome), or Premium/Enhanced (Mac, Settings → Accessibility → Spoken Content) sound best. For a real game-show voice, use ElevenLabs."))
+      h('p.hint', "Built-in voices come from this device and browser, and many sound robotic. Voices named Natural or Online (Edge), Google (Chrome), or Premium/Enhanced (Mac, Settings → Accessibility → Spoken Content) sound best. The Natural voice option sounds far better."))
       : null,
     f.mode === 'elevenlabs' && announcer.charsUsed ? h('p.hint', `ElevenLabs characters used this session: ${announcer.charsUsed}`) : null,
     ui.annStatus ? h('p.status-line', ui.annStatus)
@@ -240,12 +249,20 @@ function announcerSection() {
         ui.annStatus = 'Testing…';
         draw();
         const r = await announcer.test();
-        ui.annStatus = r.ok ? (r.via === 'elevenlabs' ? '✅ ElevenLabs voice works.' : '✅ Built-in voice works.') : `⚠ ${friendlyElevenError(r.error)}`;
+        ui.annStatus = r.ok ? (r.note ? `⏳ ${r.note}` : { elevenlabs: '✅ ElevenLabs voice works.', kokoro: '✅ Natural voice works.' }[r.via] || '✅ Built-in voice works.') : `⚠ ${friendlyElevenError(r.error)}`;
         draw();
       } }, '▶ Test voice')));
 }
 
-function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE, browserVoice: f.browserVoice || '' }; }
+function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE, browserVoice: f.browserVoice || '', kokoroVoice: f.kokoroVoice || 'af_heart' }; }
+
+function kokoroStatus() {
+  const k = announcer.kokoro;
+  if (k.state === 'ready') return '✅ Natural voice loaded.';
+  if (k.state === 'loading') return k.pct > 0 && k.pct < 100 ? `⏳ Downloading the voice: ${k.pct}%` : '⏳ Loading the voice…';
+  if (k.state === 'error') return `⚠ The natural voice could not load (${k.error}). The built-in voice is filling in.`;
+  return 'The voice loads in the background when you save.';
+}
 
 function friendlyElevenError(msg = '') {
   if (/ 401/.test(msg)) return `ElevenLabs rejected the key (${msg}). Check it, and that it has Text to Speech access.`;
@@ -359,3 +376,6 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('beforeunload', saveSession);
 draw();
+
+// Keep the Settings panel's voice download progress live.
+announcer.onStatus(() => { if (ui.settings) draw(); });

@@ -3,6 +3,9 @@
  *  - 'elevenlabs': ElevenLabs text-to-speech, called straight from the TV's browser with the
  *    host's own API key (kept in this browser's localStorage, never in the site or sent to phones).
  *    Clips are cached (memory + Cache Storage) so repeated lines cost no credits.
+ *  - 'kokoro' (default): the free Kokoro-82M neural voice, run inside the TV's browser by a Web
+ *    Worker (js/core/kokoro-worker.js). The model downloads once (~90 MB) and is then cached.
+ *    Until it is ready, lines use the built-in voice.
  *  - 'browser': the free built-in speechSynthesis voice.
  *  - 'off'.
  * If ElevenLabs fails (bad key, quota, offline), the line falls back to the browser voice.
@@ -13,13 +16,26 @@ export const DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb'; // ElevenLabs premade voice
 export const DEFAULT_MODEL = 'eleven_flash_v2_5';    // low-latency model
 const STALE_MS = 6000;   // drop queued lines that are too old to still make sense
 const MAX_QUEUE = 3;
+const SETTINGS_VERSION = 2; // v2: the natural Kokoro voice became the default
+
+/** Kokoro voices worth offering, best first. */
+export const KOKORO_VOICES = [
+  ['af_heart', 'Heart (US, warm)'], ['af_bella', 'Bella (US, bright)'], ['am_michael', 'Michael (US)'],
+  ['am_fenrir', 'Fenrir (US, deep)'], ['am_puck', 'Puck (US, playful)'], ['bf_emma', 'Emma (UK)'],
+  ['bm_george', 'George (UK)'], ['bm_fable', 'Fable (UK)'],
+];
+const DEFAULTS = { mode: 'kokoro', apiKey: '', voiceId: DEFAULT_VOICE, model: DEFAULT_MODEL, kokoroVoice: 'af_heart', v: SETTINGS_VERSION };
 
 export function loadAnnouncerSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-    if (s && typeof s === 'object') return { mode: 'browser', apiKey: '', voiceId: DEFAULT_VOICE, model: DEFAULT_MODEL, ...s };
+    if (s && typeof s === 'object') {
+      // Older saves defaulted to the robotic built-in voice; move them to the natural one once.
+      if (s.v !== SETTINGS_VERSION && s.mode === 'browser') s.mode = 'kokoro';
+      return { ...DEFAULTS, ...s, v: SETTINGS_VERSION };
+    }
   } catch { /* ignore */ }
-  return { mode: 'browser', apiKey: '', voiceId: DEFAULT_VOICE, model: DEFAULT_MODEL };
+  return { ...DEFAULTS };
 }
 
 export function saveAnnouncerSettings(s) {
@@ -41,12 +57,81 @@ class Announcer {
     this.charsUsed = 0;            // ElevenLabs characters requested this session
     this.lastError = null;
     this.audio = typeof Audio !== 'undefined' ? new Audio() : null;
+    // Kokoro worker state: idle | loading | ready | error
+    this.kokoro = { state: 'idle', pct: 0, error: null, worker: null, pending: new Map(), seq: 0, listeners: new Set() };
   }
 
   configure(settings) {
     this.settings = { ...this.settings, ...settings };
     saveAnnouncerSettings(this.settings);
+    if (this.settings.mode === 'kokoro') this.warmup();
   }
+
+  /** Starts loading the Kokoro voice in the background (no-op if already loading or loaded). */
+  warmup() {
+    const k = this.kokoro;
+    if (k.worker || typeof Worker === 'undefined') return;
+    try {
+      k.worker = new Worker(new URL('./kokoro-worker.js', import.meta.url), { type: 'module' });
+    } catch (err) { k.state = 'error'; k.error = err.message; this._emit(); return; }
+    k.state = 'loading';
+    k.worker.onmessage = ({ data }) => {
+      if (data.type === 'progress') { k.pct = data.pct; this._emit(); }
+      else if (data.type === 'ready') { k.state = 'ready'; k.pct = 100; this._emit(); }
+      else if (data.type === 'error') { k.state = 'error'; k.error = data.error; k.worker?.terminate(); k.worker = null; this._emit(); }
+      else if (data.type === 'audio') {
+        const p = k.pending.get(data.id);
+        k.pending.delete(data.id);
+        if (!p) return;
+        if (data.error) p.reject(new Error(data.error));
+        else p.resolve(new Blob([data.wav], { type: 'audio/wav' }));
+      }
+    };
+    k.worker.onerror = (e) => { k.state = 'error'; k.error = e.message || 'Voice worker failed'; k.worker = null; this._emit(); };
+    k.worker.postMessage({ type: 'load' });
+    this._emit();
+  }
+
+  /** Subscribe to Kokoro load progress (for the settings panel). Returns an unsubscribe function. */
+  onStatus(fn) { this.kokoro.listeners.add(fn); return () => this.kokoro.listeners.delete(fn); }
+  _emit() { for (const fn of this.kokoro.listeners) { try { fn(this.kokoro); } catch { /* ignore */ } } }
+
+  /** Splits a line into sentences so the first one can play while the next is still generating. */
+  _sentences(text) { return text.split(/(?<=[.!?])\s+(?=\S)/).map((t) => t.trim()).filter(Boolean); }
+
+  _kokoroClip(text) {
+    const voice = this.settings.kokoroVoice || 'af_heart';
+    const key = `https://gn-announcer.local/kokoro/${voice}/${encodeURIComponent(text)}`;
+    if (this.mem.has(key)) return this.mem.get(key);
+    const k = this.kokoro;
+    const pending = (async () => {
+      const cache = typeof caches !== 'undefined' ? await caches.open(CACHE_NAME).catch(() => null) : null;
+      const hit = cache && (await cache.match(key).catch(() => null));
+      let blob;
+      if (hit) blob = await hit.blob();
+      else {
+        if (!k.worker) throw new Error('Kokoro voice is not loaded');
+        const id = ++k.seq;
+        blob = await new Promise((resolve, reject) => {
+          k.pending.set(id, { resolve, reject });
+          k.worker.postMessage({ type: 'say', id, text, voice, speed: 1.05 });
+        });
+        if (cache) cache.put(key, new Response(blob.slice(0), { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
+      }
+      return URL.createObjectURL(blob);
+    })();
+    this.mem.set(key, pending);
+    pending.catch(() => this.mem.delete(key));
+    return pending;
+  }
+
+  async _playKokoro(text) {
+    const clips = this._sentences(text).map((t) => this._kokoroClip(t));
+    clips.forEach((c) => c.catch(() => {}));
+    for (const c of clips) await this._playUrl(c);
+  }
+
+  get kokoroReady() { return this.settings.mode === 'kokoro' && this.kokoro.state === 'ready'; }
 
   setMuted(m) {
     this.muted = m;
@@ -68,6 +153,8 @@ class Announcer {
     this.queue.push({ text, at: Date.now() });
     while (this.queue.length > MAX_QUEUE) this.queue.shift();
     if (this.settings.mode === 'elevenlabs') this._fetchClip(this.queue.at(-1).text).catch(() => {}); // prefetch
+    if (this.kokoroReady) this._sentences(this.queue.at(-1).text).forEach((t) => this._kokoroClip(t).catch(() => {}));
+    if (this.settings.mode === 'kokoro') this.warmup();
     this._next();
   }
 
@@ -85,6 +172,8 @@ class Announcer {
           this.lastError = err.message;
           await this._speakBrowser(item.text);
         }
+      } else if (this.kokoroReady) {
+        try { await this._playKokoro(item.text); } catch (err) { this.lastError = err.message; await this._speakBrowser(item.text); }
       } else {
         await this._speakBrowser(item.text);
       }
@@ -176,6 +265,10 @@ class Announcer {
   /** Speaks a test line now and reports whether ElevenLabs worked. */
   async test(text = 'Welcome to Game Night! Grab your phones and join the room.') {
     this.stop();
+    if (this.settings.mode === 'kokoro') {
+      if (!this.kokoroReady) { this.warmup(); await this._speakBrowser(text); return { ok: true, via: 'browser', note: 'The natural voice is still loading, so this used the built-in voice.' }; }
+      try { await this._playKokoro(text); return { ok: true, via: 'kokoro' }; } catch (err) { this.lastError = err.message; return { ok: false, error: err.message }; }
+    }
     if (this.settings.mode !== 'elevenlabs') { await this._speakBrowser(text); return { ok: true, via: 'browser' }; }
     try {
       await this._playUrl(this._fetchClip(text));

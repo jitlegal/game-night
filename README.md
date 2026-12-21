@@ -62,15 +62,16 @@ The whole folder is the site. Nothing to build.
 
 ---
 
-## Announcer (ElevenLabs)
+## Announcer
 
 A game-show announcer on the TV welcomes players by name, reads out each question, calls out who fooled whom, and crowns the winner. Open **⚙ Settings** on the Host and pick a voice:
 
+- **Natural voice (free, the default):** [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), an open-source neural voice, runs inside the TV's browser in a Web Worker (`js/core/kokoro-worker.js`, library vendored at `vendor/kokoro/`, Apache-2.0). No account, key or server. The first time, the browser downloads the 8-bit model (~90 MB) from Hugging Face and the speech engine from jsDelivr, then keeps them cached. Until the voice is ready, the built-in voice fills in. Each line is split into sentences so the first one plays while the next is generated, and every clip is cached, so repeated lines are instant. Pick from eight voices in Settings.
 - **ElevenLabs voice:** paste an [ElevenLabs](https://elevenlabs.io) API key (Developers → API keys; a key restricted to *Text to Speech* is enough) and, optionally, any voice ID from your Voices page. The default is the premade voice "George" on the low-latency `eleven_flash_v2_5` model. Press **▶ Test voice** to check it.
-- **Built-in voice (free):** the browser's own speech voice. This is the default, and it needs no account.
+- **Built-in voice:** the browser's own speech voice. Quality depends on the device and often sounds robotic.
 - **Off.**
 
-How it works and what it costs:
+How ElevenLabs works and what it costs:
 
 - The TV's browser calls `POST https://api.elevenlabs.io/v1/text-to-speech/<voice>` directly. There is still no server. The key is stored only in that browser's `localStorage` and is never sent to phones or committed anywhere.
 - Every clip is cached in the browser (Cache Storage), so repeated lines ("Pens down!", the game intros) only cost credits once. A typical game uses roughly 1,000–2,000 characters of new lines.
