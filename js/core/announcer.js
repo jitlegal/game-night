@@ -3,9 +3,11 @@
  *  - 'elevenlabs': ElevenLabs text-to-speech, called straight from the TV's browser with the
  *    host's own API key (kept in this browser's localStorage, never in the site or sent to phones).
  *    Clips are cached (memory + Cache Storage) so repeated lines cost no credits.
- *  - 'kokoro' (default): the free Kokoro-82M neural voice, run inside the TV's browser by a Web
- *    Worker (js/core/kokoro-worker.js). The model downloads once (~90 MB) and is then cached.
- *    Until it is ready, lines use the built-in voice.
+ *  - 'kokoro' (default, shown as "Natural voice"): a free neural voice run inside the TV's browser
+ *    by a Web Worker. Two engines (settings.naturalEngine):
+ *      'piper' (default): js/core/piper-worker.js. Fast enough for real time on any laptop CPU.
+ *      'kokoro': js/core/kokoro-worker.js. A little richer, several times slower; best with a GPU.
+ *    The model downloads once and is then cached. Until it is ready, lines use the built-in voice.
  *  - 'browser': the free built-in speechSynthesis voice.
  *  - 'off'.
  * If ElevenLabs fails (bad key, quota, offline), the line falls back to the browser voice.
@@ -23,7 +25,14 @@ const COMMON_LINES = [
   ...Array.from({ length: 8 }, (_, i) => `Round ${i + 1}.`), 'Final round, double points!', 'Last question, double points!',
   'Pens down! Now find the truth.', 'Time to vote.', 'What does this mean?', 'Vote for your favorite card!', 'Judge, pick your favorite.',
 ]; 
-const SETTINGS_VERSION = 2; // v2: the natural Kokoro voice became the default
+const SETTINGS_VERSION = 3; // v2: the natural Kokoro voice became the default. v3: Piper became the default engine.
+
+/** Piper voices (rhasspy/piper-voices), medium quality: natural and fast on a CPU. */
+export const PIPER_VOICES = [
+  ['en_US-lessac-medium', 'Lessac (US, clear)'], ['en_US-ryan-medium', 'Ryan (US, male)'], ['en_US-amy-medium', 'Amy (US)'],
+  ['en_US-hfc_female-medium', 'Hannah (US)'], ['en_US-hfc_male-medium', 'Harry (US, male)'], ['en_US-joe-medium', 'Joe (US, male)'],
+  ['en_GB-alan-medium', 'Alan (UK, male)'], ['en_GB-cori-medium', 'Cori (UK)'],
+];
 
 /** Kokoro voices worth offering, best first. */
 export const KOKORO_VOICES = [
@@ -31,14 +40,16 @@ export const KOKORO_VOICES = [
   ['am_fenrir', 'Fenrir (US, deep)'], ['am_puck', 'Puck (US, playful)'], ['bf_emma', 'Emma (UK)'],
   ['bm_george', 'George (UK)'], ['bm_fable', 'Fable (UK)'],
 ];
-const DEFAULTS = { mode: 'kokoro', apiKey: '', voiceId: DEFAULT_VOICE, model: DEFAULT_MODEL, kokoroVoice: 'af_heart', v: SETTINGS_VERSION };
+const DEFAULTS = { mode: 'kokoro', apiKey: '', voiceId: DEFAULT_VOICE, model: DEFAULT_MODEL, kokoroVoice: 'af_heart', naturalEngine: 'piper', piperVoice: 'en_US-lessac-medium', v: SETTINGS_VERSION };
 
 export function loadAnnouncerSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (s && typeof s === 'object') {
       // Older saves defaulted to the robotic built-in voice; move them to the natural one once.
-      if (s.v !== SETTINGS_VERSION && s.mode === 'browser') s.mode = 'kokoro';
+      if ((s.v || 1) < 2 && s.mode === 'browser') s.mode = 'kokoro';
+      // Kokoro lagged on CPU-only laptops; move everyone to the faster Piper engine once.
+      if ((s.v || 1) < 3) { s.naturalEngine = 'piper'; s.kokoroDevice = 'cpu'; }
       return { ...DEFAULTS, ...s, v: SETTINGS_VERSION };
     }
   } catch { /* ignore */ }
@@ -70,10 +81,11 @@ class Announcer {
   }
 
   configure(settings) {
-    const before = this.settings.kokoroDevice;
+    const sig = (x) => (x.naturalEngine === 'kokoro' ? `kokoro|${x.kokoroDevice === 'gpu' ? 'gpu' : 'cpu'}` : `piper|${x.piperVoice || 'en_US-lessac-medium'}`);
+    const before = sig(this.settings);
     this.settings = { ...this.settings, ...settings };
     saveAnnouncerSettings(this.settings);
-    if (before !== undefined && before !== this.settings.kokoroDevice && this.kokoro.worker) this._resetKokoro();
+    if (before !== sig(this.settings) && this.kokoro.worker) this._resetKokoro();
     if (this.settings.mode === 'kokoro') this.warmup();
   }
 
@@ -90,7 +102,10 @@ class Announcer {
     const k = this.kokoro;
     if (k.worker || typeof Worker === 'undefined') return;
     try {
-      k.worker = new Worker(new URL('./kokoro-worker.js', import.meta.url), { type: 'module' });
+      k.engine = this.engine;
+      k.worker = k.engine === 'piper'
+        ? new Worker(new URL('./piper-worker.js', import.meta.url), { type: 'module' })
+        : new Worker(new URL('./kokoro-worker.js', import.meta.url), { type: 'module' });
     } catch (err) { k.state = 'error'; k.error = err.message; this._emit(); return; }
     k.state = 'loading';
     k.worker.onmessage = ({ data }) => {
@@ -103,7 +118,7 @@ class Announcer {
         if (job && job.id === data.id) {
           if (!data.error) {
             // speed = seconds of speech made per second of work (above 1 keeps up with the game)
-            const audioSec = (data.wav.byteLength - 44) / 2 / 24000;
+            const audioSec = (data.wav.byteLength - 44) / 2 / (data.rate || 24000);
             const s = audioSec / Math.max(0.05, (Date.now() - job.sentAt) / 1000);
             k.speed = k.speed ? k.speed * 0.7 + s * 0.3 : s;
             this._emit();
@@ -115,7 +130,7 @@ class Announcer {
       }
     };
     k.worker.onerror = (e) => { k.state = 'error'; k.error = e.message || 'Voice worker failed'; k.worker = null; this._emit(); };
-    k.worker.postMessage({ type: 'load', device: this.settings.kokoroDevice === 'gpu' ? 'gpu' : 'cpu' });
+    k.worker.postMessage({ type: 'load', device: this.settings.kokoroDevice === 'gpu' ? 'gpu' : 'cpu', voice: this.settings.piperVoice || 'en_US-lessac-medium' });
     this._emit();
   }
 
@@ -161,7 +176,7 @@ class Announcer {
   }
 
   _kokoroClip(text, { live = true, rank = 0 } = {}) {
-    const voice = this.settings.kokoroVoice || 'af_heart';
+    const voice = this.engine === 'piper' ? (this.settings.piperVoice || 'en_US-lessac-medium') : (this.settings.kokoroVoice || 'af_heart');
     const key = `https://gn-announcer.local/kokoro2/${voice}/${encodeURIComponent(text)}`;
     const k = this.kokoro;
     if (this.mem.has(key)) {
@@ -207,6 +222,9 @@ class Announcer {
       await this._playUrl(url);
     }
   }
+
+  /** Which natural-voice engine is selected: 'piper' or 'kokoro'. */
+  get engine() { return this.settings.naturalEngine === 'kokoro' ? 'kokoro' : 'piper'; }
 
   get kokoroReady() { return this.settings.mode === 'kokoro' && this.kokoro.state === 'ready'; }
 

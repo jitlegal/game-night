@@ -2,7 +2,7 @@
 import { h, render } from '../core/vdom.js';
 import { makeRoomCode, sleep } from '../core/util.js';
 import { sfx } from '../core/audio.js';
-import { announcer, DEFAULT_VOICE, KOKORO_VOICES } from '../core/announcer.js';
+import { announcer, DEFAULT_VOICE, KOKORO_VOICES, PIPER_VOICES } from '../core/announcer.js';
 import { toggleFullscreen } from '../core/device.js';
 import { qrCanvas } from '../core/qr.js';
 import { joinUrl, loadTurnServers, runtimeConfig, saveTurnServers } from '../config.js';
@@ -228,15 +228,20 @@ function announcerSection() {
       h('p.hint', 'The key is saved only in this browser and is sent only to ElevenLabs, never to phones. Lines are cached, so repeats cost no credits. If ElevenLabs fails, the built-in voice takes over.'))
       : null,
     f.mode === 'kokoro' ? h('div.settings-fields',
-      h('label.field', h('span', 'Voice'),
-        h('select', { onchange: (e) => { f.kokoroVoice = e.target.value; } },
-          KOKORO_VOICES.map(([id, label]) => h('option', { key: id, value: id, selected: (f.kokoroVoice || 'af_heart') === id }, label)))),
       h('label.field', h('span', 'Engine'),
-        h('select', { onchange: (e) => { f.kokoroDevice = e.target.value; } },
-          h('option', { value: 'cpu', selected: f.kokoroDevice !== 'gpu' }, 'Processor (about 90 MB download)'),
-          h('option', { value: 'gpu', selected: f.kokoroDevice === 'gpu' }, 'Graphics card: faster on most laptops (about 330 MB download)'))),
+        h('select', { onchange: (e) => { const [eng, dev] = e.target.value.split('-'); f.naturalEngine = eng; f.kokoroDevice = dev || 'cpu'; draw(); } },
+          h('option', { value: 'piper', selected: f.naturalEngine !== 'kokoro' }, 'Piper: fast, keeps up on any laptop (about 60 MB)'),
+          h('option', { value: 'kokoro-cpu', selected: f.naturalEngine === 'kokoro' && f.kokoroDevice !== 'gpu' }, 'Kokoro: richer, but needs a fast computer (about 90 MB)'),
+          h('option', { value: 'kokoro-gpu', selected: f.naturalEngine === 'kokoro' && f.kokoroDevice === 'gpu' }, 'Kokoro on a graphics card (about 330 MB)'))),
+      f.naturalEngine === 'kokoro'
+        ? h('label.field', h('span', 'Voice'),
+          h('select', { onchange: (e) => { f.kokoroVoice = e.target.value; } },
+            KOKORO_VOICES.map(([id, label]) => h('option', { key: id, value: id, selected: (f.kokoroVoice || 'af_heart') === id }, label))))
+        : h('label.field', h('span', 'Voice'),
+          h('select', { onchange: (e) => { f.piperVoice = e.target.value; } },
+            PIPER_VOICES.map(([id, label]) => h('option', { key: id, value: id, selected: (f.piperVoice || 'en_US-lessac-medium') === id }, label)))),
       h('p.hint', kokoroStatus()),
-      h('p.hint', 'Kokoro is an open-source neural voice that runs right here in this browser: free, no account or key. The model downloads once and this browser keeps it. Upcoming questions are prepared ahead of time. If the voice falls behind on a slower computer, try the graphics card engine, or plug the laptop in.'))
+      h('p.hint', 'Open-source neural voices that run right here in this browser: free, no account or key. The voice downloads once and this browser keeps it. Upcoming questions are prepared ahead of time, and a line that would play late is skipped so the announcer stays in sync.'))
       : null,
     f.mode === 'browser' ? h('div.settings-fields',
       h('label.field', h('span', 'Voice'),
@@ -258,14 +263,14 @@ function announcerSection() {
       } }, '▶ Test voice')));
 }
 
-function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE, browserVoice: f.browserVoice || '', kokoroVoice: f.kokoroVoice || 'af_heart', kokoroDevice: f.kokoroDevice === 'gpu' ? 'gpu' : 'cpu' }; }
+function cleanAnn(f) { return { mode: f.mode, apiKey: (f.apiKey || '').trim(), voiceId: (f.voiceId || '').trim() || DEFAULT_VOICE, browserVoice: f.browserVoice || '', kokoroVoice: f.kokoroVoice || 'af_heart', kokoroDevice: f.kokoroDevice === 'gpu' ? 'gpu' : 'cpu', naturalEngine: f.naturalEngine === 'kokoro' ? 'kokoro' : 'piper', piperVoice: f.piperVoice || 'en_US-lessac-medium' }; }
 
 function kokoroStatus() {
   const k = announcer.kokoro;
   if (k.state === 'ready') {
-    const engineName = k.device === 'gpu' ? 'graphics card' : `processor, ${k.threads > 1 ? `${k.threads} threads` : '1 thread'}`;
-    const speed = k.speed ? ` Speed: ${k.speed.toFixed(1)}× real time${k.speed < 1.5 ? ' (slow: some lines will be skipped to stay in sync' + (announcer.settings.kokoroDevice === 'gpu' ? ')' : '. Try the graphics card engine.)') : ' (keeps up fine)'}.` : '';
-    const noGpu = announcer.settings.kokoroDevice === 'gpu' && k.device !== 'gpu' ? ' No usable graphics card was found, so it is using the processor.' : '';
+    const engineName = `${k.engine === 'piper' ? 'Piper' : 'Kokoro'} on the ${k.device === 'gpu' ? 'graphics card' : `processor, ${k.threads > 1 ? `${k.threads} threads` : '1 thread'}`}`;
+    const speed = k.speed ? ` Speed: ${k.speed.toFixed(1)}× real time${k.speed < 1.5 ? ' (slow: some lines will be skipped to stay in sync' + (k.engine === 'kokoro' ? '. Try the Piper engine.)' : ')') : ' (keeps up fine)'}.` : '';
+    const noGpu = k.engine === 'kokoro' && announcer.settings.kokoroDevice === 'gpu' && k.device !== 'gpu' ? ' No usable graphics card was found, so it is using the processor.' : '';
     return `✅ Natural voice loaded (${engineName}).${noGpu}${speed}`;
   }
   if (k.state === 'loading') return k.pct > 0 && k.pct < 100 ? `⏳ Downloading the voice: ${k.pct}%` : '⏳ Loading the voice…';
